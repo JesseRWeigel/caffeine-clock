@@ -1,11 +1,6 @@
 # caffeine-clock
 
-**Live page: https://jesserweigel.github.io/caffeine-clock/**
-
-That URL is where this page will live and it is **not serving yet**. Checked just now, it
-returns 404, because this repo has deliberately not been pushed and no GitHub repo has been
-created. Publishing it means creating `caffeine-clock` under that account and enabling Pages
-on `docs/`. Until then the page runs from disk: open `docs/index.html` in a browser.
+**[Open the live page](https://jesserweigel.github.io/caffeine-clock/)**
 
 The 20 citation links inside the page were checked against the live web. All 20 resolve. Nine
 of them return 403 to `curl` after the DOI redirect, which is publisher anti-bot behaviour and
@@ -15,7 +10,7 @@ not a dead link: `10.1111/jsr.12371` resolves to
 Caffeine pharmacokinetics and a two-process sleep pressure model, where every answer comes
 out as an interval.
 
-Catalog task: `HLTH-008`. Part of [thousand](../../README.md).
+Catalog task: `HLTH-008`. Part of [thousand](https://github.com/JesseRWeigel/722-things-to-build).
 
 > **This is a pharmacokinetic calculator. It is not medical advice.** It runs population
 > averages through a textbook model. Individual variation in caffeine clearance is large,
