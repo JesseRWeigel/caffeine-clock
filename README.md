@@ -173,7 +173,7 @@ command printed.
 
 ```
 caffeine-clock verify
-repo:   /home/jesse/Projects/thousand/projects/caffeine-clock
+repo:   ~/Projects/thousand/projects/caffeine-clock
 node:   v24.13.0
 python: Python 3.12.3
 
@@ -384,8 +384,8 @@ stage 3 passed
 ================================================================================
 7. the page in a real browser at 390 and 1280 CSS px
 ================================================================================
-browser: /home/jesse/.cache/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-linux64/chrome-headless-shell
-page:    /home/jesse/Projects/thousand/projects/caffeine-clock/docs/index.html
+browser: ~/.cache/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-linux64/chrome-headless-shell
+page:    ~/Projects/thousand/projects/caffeine-clock/docs/index.html
 
   viewport 390x844
     data-check-bandpaths = 1

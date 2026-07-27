@@ -43,7 +43,11 @@ need_cmd node
 need_cmd python3
 
 printf 'caffeine-clock verify\n'
-printf 'repo:   %s\n' "$ROOT"
+# Printed relative to $HOME so the output pasted into the README carries no absolute home
+# path. A committed /home/<user>/... string is both private and unportable.
+# The tilde must be escaped: bash tilde-expands the replacement string, so an unescaped ~
+# becomes $HOME and the substitution silently does nothing.
+printf 'repo:   %s\n' "${ROOT/#$HOME/\~}"
 printf 'node:   %s\n' "$(node --version)"
 printf 'python: %s\n' "$(python3 --version)"
 

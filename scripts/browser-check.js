@@ -192,8 +192,10 @@ function main() {
     CANDIDATES.forEach(function (c) { console.error('    ' + c); });
     process.exit(1);
   }
-  console.log('browser: ' + browser);
-  console.log('page:    ' + target);
+  // Relative to home, so pasted output never carries an absolute personal path.
+  const tilde = (s) => String(s).replace(process.env.HOME, '~');
+  console.log('browser: ' + tilde(browser));
+  console.log('page:    ' + tilde(target));
 
   var tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'caffeine-clock-page-'));
   var instrumented = path.join(tmp, 'index.html');
