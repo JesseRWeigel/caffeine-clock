@@ -176,12 +176,32 @@ small { color: var(--ink-soft); }
 .topbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; }
 .theme-group { display: flex; gap: 6px; align-items: center; }
 
-fieldset { border: 1px solid var(--rule); border-radius: 8px; margin: 0 0 14px; padding: 10px 12px 12px; }
+/*
+ * The UA stylesheet gives fieldset `min-inline-size: min-content`, so a fieldset refuses to
+ * shrink below the widest thing inside it and drags the document sideways with it. That is
+ * the actual mechanism behind the 53 px of horizontal scroll measured at 390 px: the long
+ * <option> text set the select's min-content width, and the fieldset then refused to be
+ * narrower than that. Resetting it lets the normal max-width rules below do their job.
+ */
+fieldset {
+  border: 1px solid var(--rule); border-radius: 8px; margin: 0 0 14px; padding: 10px 12px 12px;
+  min-inline-size: 0;
+}
 legend { padding: 0 6px; font-weight: 650; font-size: 0.9rem; color: var(--ink-soft); }
 
-.grid-controls { display: flex; flex-wrap: wrap; gap: 12px 18px; }
-.field { display: flex; flex-direction: column; gap: 3px; }
+/*
+ * A <select> takes its intrinsic width from its longest <option>, which ignores the width of
+ * the flex container it sits in. "reported with oral contraceptives, 6 to 14 h" measured 388
+ * CSS px and pushed the whole document 53 px sideways at a 390 px viewport, measured in a
+ * real browser rather than guessed at. min-width:0 lets the flex item shrink below its
+ * content, and max-width caps the select itself. scripts/browser-check.js asserts the
+ * document does not scroll sideways at 390 px, so this cannot silently come back.
+ */
+.grid-controls { display: flex; flex-wrap: wrap; gap: 12px 18px; max-width: 100%; }
+.field { display: flex; flex-direction: column; gap: 3px; min-width: 0; max-width: 100%; }
 .field label { font-size: 0.82rem; color: var(--ink-soft); }
+.field select, .field input { max-width: 100%; }
+select { max-width: min(340px, 100%); text-overflow: ellipsis; }
 input, select, button {
   font: inherit;
   color: var(--ink);
