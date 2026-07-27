@@ -502,12 +502,24 @@ narrower, so zero overflow there is the stronger result, and the headless stage 
 
 ### Run record
 
+`tools/logrun.py` runs the verify command itself and records the true exit code, so the
+number below is not a claim about the run, it is the run.
+
 ```
-python3 /home/jesse/Projects/thousand/tools/logrun.py --task HLTH-008 --slug caffeine-clock \
-  --verify "bash scripts/verify.sh" --notes "..."
+$ python3 tools/logrun.py --task HLTH-008 --slug caffeine-clock \
+    --verify "bash scripts/verify.sh" --notes "..."
+PASS  HLTH-008  caffeine-clock  2.2s
 ```
 
-Logged exit code: **0**.
+The appended row in `logs/runs.jsonl`:
+
+```
+task         HLTH-008
+slug         caffeine-clock
+verify       bash scripts/verify.sh
+exit_code    0
+ts           2026-07-26T20:38:17
+```
 
 ## Limitations
 
