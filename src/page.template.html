@@ -1,0 +1,236 @@
+<!doctype html>
+<!--
+  caffeine-clock. Generated file: docs/index.html is built from src/page.template.html by
+  scripts/build.js, which inlines src/page.css, src/model.js, src/chart.js and src/page.js.
+  Edit those, then run: node scripts/build.js
+  scripts/verify.sh rebuilds into a temporary directory and fails if docs/index.html differs,
+  so a hand-edit here cannot drift away from the tested model.
+
+  Self-contained by policy: no CDN, no remote fonts, no remote images, no network calls of any
+  kind. The only remote URLs in this file are the citation links in the sources list, which are
+  navigation for a reader and are not fetched by the page.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>caffeine-clock: caffeine pharmacokinetics with an honest uncertainty band</title>
+<meta name="description" content="A caffeine pharmacokinetic and two-process sleep pressure calculator that reports every answer as an interval, because the half-life it depends on varies several-fold between people.">
+<style>
+/* __PAGE_CSS__ */
+</style>
+</head>
+<body>
+<main>
+
+  <div class="topbar">
+    <div>
+      <h1>caffeine-clock</h1>
+      <p class="sub">Caffeine pharmacokinetics and two-process sleep pressure, reported as
+        intervals because the half-life this all depends on varies several-fold between
+        healthy adults.</p>
+    </div>
+    <div class="theme-group">
+      <span class="cite">theme</span>
+      <button type="button" id="theme-auto" aria-pressed="true">auto</button>
+      <button type="button" id="theme-light" aria-pressed="false">light</button>
+      <button type="button" id="theme-dark" aria-pressed="false">dark</button>
+    </div>
+  </div>
+
+  <div id="render-error" role="alert"></div>
+
+  <div class="notice">
+    <p><strong>This is a calculator, and it is not medical advice.</strong> It runs population
+    averages through a two-compartment-free textbook model. It does not know your liver, and it
+    does not model pregnancy, oral contraceptives, smoking, liver disease, CYP1A2 genotype,
+    other medications, age or body composition. Every one of those moves the curve, several of
+    them by more than the width of the band drawn below. Do not make a medical decision with
+    it. If caffeine or sleep is causing you trouble, that is a conversation for a clinician
+    who can measure things this page cannot.</p>
+  </div>
+
+  <div id="input-problems"></div>
+
+  <section class="card">
+    <h2 style="margin-top:0">Your day</h2>
+    <div class="grid-controls">
+      <div class="field"><label for="wake">wake</label>
+        <input id="wake" type="time" value="07:00"></div>
+      <div class="field"><label for="bed">target bedtime</label>
+        <input id="bed" type="time" value="23:00"></div>
+      <div class="field"><label for="sleep">sleep window, hours</label>
+        <input id="sleep" type="number" min="1" max="14" step="0.5" value="8"></div>
+      <div class="field"><label for="threshold">threshold, mg</label>
+        <input id="threshold" type="number" min="0" max="500" step="5" value="50"></div>
+      <div class="field"><label for="latest">one more dose of, mg</label>
+        <input id="latest" type="number" min="0" max="800" step="10" value="100"></div>
+      <div class="field"><label for="mass">body mass, kg</label>
+        <input id="mass" type="number" min="20" max="250" step="1" value="70"></div>
+    </div>
+
+    <fieldset style="margin-top:14px">
+      <legend>doses</legend>
+      <div id="doses"></div>
+      <button type="button" id="add-dose">add a dose</button>
+      <p class="cite" style="margin-top:8px">Drinks carry the measured range from the table
+        further down this page. A range is the honest form: the same 16 oz brewed coffee from
+        one shop measured between 259 and 564 mg on six consecutive days.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>the uncertainty you are propagating</legend>
+      <div class="grid-controls">
+        <div class="field"><label for="hl-preset">preset</label>
+          <select id="hl-preset">
+            <option value="default">healthy adults, 3 to 7 h</option>
+            <option value="population">population spread, 2 to 10 h</option>
+            <option value="smoker">reported for smokers, 1.5 to 4 h</option>
+            <option value="contraceptive">reported with oral contraceptives, 6 to 14 h</option>
+            <option value="custom">custom</option>
+          </select></div>
+        <div class="field"><label for="hl-low">half-life low, h</label>
+          <input id="hl-low" type="number" min="1" max="24" step="0.5" value="3"></div>
+        <div class="field"><label for="hl-high">half-life high, h</label>
+          <input id="hl-high" type="number" min="1" max="24" step="0.5" value="7"></div>
+        <div class="field"><label for="tmax">time to peak, h</label>
+          <input id="tmax" type="number" min="0.1" max="3" step="0.05" value="0.75"></div>
+        <div class="field"><label for="mode">absorption model</label>
+          <select id="mode">
+            <option value="absorption">first-order absorption</option>
+            <option value="instant">instant bolus</option>
+          </select></div>
+        <div class="field"><label for="show-pop">
+          <input id="show-pop" type="checkbox" checked style="width:auto"> show the wider
+          population band</label></div>
+      </div>
+      <p class="cite" style="margin-top:8px">The presets are directional and come from the
+        reported-modifiers table below. None of them is a measurement of you. The only way to
+        narrow this band honestly is to measure your own clearance.</p>
+    </fieldset>
+  </section>
+
+  <section>
+    <h2>The three curves, on one shared time axis</h2>
+    <p>Milligrams of caffeine, sleep pressure and the circadian signal are three different
+      quantities in three different units. They are drawn as three stacked panels sharing one
+      time axis. A single chart with caffeine on the left axis and sleep pressure on the right
+      would let the choice of scales invent a relationship between them, so this page does not
+      offer one.</p>
+    <div id="chart-wrap" tabindex="0" role="img" aria-labelledby="chart-summary-label"
+         aria-describedby="chart-summary">
+      <svg id="chart" class="chart" viewBox="0 0 960 700"
+           preserveAspectRatio="xMinYMin meet"></svg>
+    </div>
+    <p id="chart-summary-label" class="cite">Caffeine, process S and process C over 24 hours.</p>
+    <p id="chart-summary" class="cite"></p>
+    <div class="legend" id="legend"></div>
+    <p class="cursor-readout" id="cursor-readout"></p>
+  </section>
+
+  <section>
+    <h2>What that means, as numbers</h2>
+    <div class="readout" id="readout"></div>
+  </section>
+
+  <section>
+    <h2>Caffeine masks sleep pressure, and does not remove it</h2>
+    <p>This is the part people get wrong, and it is the reason for the crash.</p>
+    <p>Adenosine builds up in the brain during waking hours and is one of the signals that
+      carries homeostatic sleep pressure, process S in Borb&eacute;ly's two-process model.
+      Caffeine is a competitive antagonist at adenosine A1 and A2A receptors. It sits in the
+      receptor that the signal would otherwise act on. The pressure keeps accumulating exactly
+      as it would have.</p>
+    <p>So in the model on this page, caffeine appears nowhere in the process S equations. The
+      functions that compute process S accept a starting value and a duration, and there is no
+      argument you could pass them to represent a coffee. The test suite asserts that the
+      process S curve is bit-for-bit identical whether you drink 800 mg or nothing. What
+      caffeine changes is the middle panel's second curve: how much of that pressure reaches
+      you.</p>
+    <p>Two things follow. Sleep pressure hidden by caffeine is still owed, which is the dotted
+      region in the middle panel. And when a dose clears, felt pressure rises to meet a true
+      pressure that has been climbing all along, so felt pressure can rise faster than true
+      pressure ever does. That is the crash, and the readout above reports the worst moment of
+      it for your schedule.</p>
+    <p class="cite">One honest caveat about that middle panel. The mechanism is well
+      supported. The two numbers that turn milligrams into a fraction of process S masked are
+      an illustrative assumption of this page with no fitted source, which is why the felt
+      curve is drawn as a band and why the numbers next to it should not be quoted. The shape
+      of the story is real. The height of it is a guess, and it is labelled as one.</p>
+  </section>
+
+  <section>
+    <h2>The model and every parameter in it</h2>
+    <div class="scroll-x" id="parameters"></div>
+  </section>
+
+  <section>
+    <h2>What actually moves your half-life</h2>
+    <p>Roughly 95 percent of caffeine's primary metabolism runs through the liver enzyme
+      CYP1A2, so anything that changes CYP1A2 activity moves the whole curve. This table is
+      reference material. The page deliberately does not apply any of it for you, because doing
+      so would amount to estimating your personal pharmacokinetics, which it cannot do.</p>
+    <div class="scroll-x" id="modifiers"></div>
+  </section>
+
+  <section>
+    <h2>How much caffeine is actually in the cup</h2>
+    <p>Dose uncertainty is frequently larger than half-life uncertainty, and it is easier to
+      forget. Every entry here is a range.</p>
+    <div class="scroll-x" id="drinks"></div>
+  </section>
+
+  <section>
+    <h2>Findings worth knowing</h2>
+    <div id="findings"></div>
+  </section>
+
+  <section>
+    <h2>Limitations</h2>
+    <ul class="tight">
+      <li>A one-compartment first-order model is a textbook approximation. Real caffeine
+        disposition involves saturable metabolism at high doses, active metabolites
+        (paraxanthine, theobromine, theophylline) that have their own effects and their own
+        kinetics, and distribution that is not instantaneous. None of that is here.</li>
+      <li>Your half-life is unknown to this page and cannot be inferred from anything it asks
+        you. The band is the whole point. If you want a single number, this is the wrong tool
+        and you should be suspicious of any tool that gives you one.</li>
+      <li>Pregnancy, oral contraceptives, liver disease, smoking, other medications and CYP1A2
+        genotype move the half-life outside the default band. Infancy is a different model
+        entirely.</li>
+      <li>Process S and process C are in arbitrary units. They are not a measurement of
+        anything about you, the phase of process C is inferred from your stated wake time
+        rather than measured, and process C is drawn as a single sinusoid, which puts its peak
+        earlier than the measured wake maintenance zone.</li>
+      <li>The masking mapping is an illustrative assumption with no fitted source. Treat the
+        felt-pressure numbers as an illustration of a mechanism.</li>
+      <li>The two processes are drawn separately and never added, because the relative
+        weighting between them is a model-fitting choice this page will not invent.</li>
+      <li>Nothing here is medical advice.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Sources</h2>
+    <p>Every number on this page traces to one of these <span id="citation-count">0</span>
+      references. Any figure without one is a bug.</p>
+    <div id="sources"></div>
+  </section>
+
+  <footer>
+    <p>caffeine-clock. Open source, MIT licensed. All computation happens in your browser and
+      this page makes no network requests. Catalog task HLTH-008.</p>
+  </footer>
+</main>
+
+<script>
+/* __MODEL_JS__ */
+</script>
+<script>
+/* __CHART_JS__ */
+</script>
+<script>
+/* __PAGE_JS__ */
+</script>
+</body>
+</html>

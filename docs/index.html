@@ -1,0 +1,2836 @@
+<!doctype html>
+<!--
+  caffeine-clock. Generated file: docs/index.html is built from src/page.template.html by
+  scripts/build.js, which inlines src/page.css, src/model.js, src/chart.js and src/page.js.
+  Edit those, then run: node scripts/build.js
+  scripts/verify.sh rebuilds into a temporary directory and fails if docs/index.html differs,
+  so a hand-edit here cannot drift away from the tested model.
+
+  Self-contained by policy: no CDN, no remote fonts, no remote images, no network calls of any
+  kind. The only remote URLs in this file are the citation links in the sources list, which are
+  navigation for a reader and are not fetched by the page.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>caffeine-clock: caffeine pharmacokinetics with an honest uncertainty band</title>
+<meta name="description" content="A caffeine pharmacokinetic and two-process sleep pressure calculator that reports every answer as an interval, because the half-life it depends on varies several-fold between people.">
+<style>
+/*
+ * caffeine-clock page styles.
+ *
+ * Theme handling, in the order the cascade resolves it:
+ *
+ *   :root                                   light values, the base
+ *   @media (prefers-color-scheme: dark)     dark values, applied only when the root is not
+ *                                           explicitly marked light
+ *   :root[data-theme="dark"]                dark values, wins on a light-preferring system
+ *   :root[data-theme="light"]               light values, wins on a dark-preferring system
+ *
+ * The attribute therefore overrides the system preference in BOTH directions, which the naive
+ * version (a dark media query plus a dark attribute) gets wrong for a reader on a dark system
+ * who asks for light.
+ *
+ * No @font-face, no url(), no @import. Nothing here loads anything.
+ */
+
+:root {
+  --bg: #fbfaf8;
+  --panel: #ffffff;
+  --ink: #1b1a18;
+  --ink-soft: #55514c;
+  --rule: #ddd8d1;
+  --grid: #e7e2db;
+  --focus: #0b5fa5;
+  --warn-bg: #fff6e8;
+  --warn-ink: #6b3f05;
+  --warn-rule: #e0b877;
+
+  --caffeine: #a24a12;
+  --caffeine-soft: #d98b4a;
+  --population: #8a7f74;
+  --true-s: #1b1a18;
+  --felt: #17607c;
+  --debt: #9a2f5f;
+  --circadian: #4d3f86;
+  --threshold: #7a1420;
+  --sleep: #eceaf3;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14161a;
+    --panel: #1c1f24;
+    --ink: #eceae6;
+    --ink-soft: #a9a49c;
+    --rule: #333941;
+    --grid: #2b3138;
+    --focus: #79bbf5;
+    --warn-bg: #2b2213;
+    --warn-ink: #f0cf94;
+    --warn-rule: #7a5f2a;
+
+    --caffeine: #f0a469;
+    --caffeine-soft: #b9713a;
+    --population: #a49a8f;
+    --true-s: #eceae6;
+    --felt: #6cc4e0;
+    --debt: #f08cb4;
+    --circadian: #b6a6ec;
+    --threshold: #f0868f;
+    --sleep: #23262f;
+
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #14161a;
+  --panel: #1c1f24;
+  --ink: #eceae6;
+  --ink-soft: #a9a49c;
+  --rule: #333941;
+  --grid: #2b3138;
+  --focus: #79bbf5;
+  --warn-bg: #2b2213;
+  --warn-ink: #f0cf94;
+  --warn-rule: #7a5f2a;
+
+  --caffeine: #f0a469;
+  --caffeine-soft: #b9713a;
+  --population: #a49a8f;
+  --true-s: #eceae6;
+  --felt: #6cc4e0;
+  --debt: #f08cb4;
+  --circadian: #b6a6ec;
+  --threshold: #f0868f;
+  --sleep: #23262f;
+
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg: #fbfaf8;
+  --panel: #ffffff;
+  --ink: #1b1a18;
+  --ink-soft: #55514c;
+  --rule: #ddd8d1;
+  --grid: #e7e2db;
+  --focus: #0b5fa5;
+  --warn-bg: #fff6e8;
+  --warn-ink: #6b3f05;
+  --warn-rule: #e0b877;
+
+  --caffeine: #a24a12;
+  --caffeine-soft: #d98b4a;
+  --population: #8a7f74;
+  --true-s: #1b1a18;
+  --felt: #17607c;
+  --debt: #9a2f5f;
+  --circadian: #4d3f86;
+  --threshold: #7a1420;
+  --sleep: #eceaf3;
+
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+main { max-width: 1060px; margin: 0 auto; padding: 24px 18px 80px; }
+
+h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.18rem; margin: 34px 0 10px; }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+p { margin: 0 0 12px; max-width: 74ch; }
+a { color: var(--focus); }
+code, .mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.92em;
+}
+small { color: var(--ink-soft); }
+
+.sub { color: var(--ink-soft); margin-bottom: 18px; }
+
+.notice {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border: 1px solid var(--warn-rule);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 0 0 20px;
+}
+.notice p { margin: 0; max-width: none; }
+.notice strong { font-weight: 650; }
+
+#render-error {
+  display: none;
+  background: #7a1420;
+  color: #fff;
+  padding: 12px 14px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  white-space: pre-wrap;
+}
+:root[data-render^="error"] #render-error { display: block; }
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 16px;
+  margin: 0 0 20px;
+}
+
+.topbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; }
+.theme-group { display: flex; gap: 6px; align-items: center; }
+
+fieldset { border: 1px solid var(--rule); border-radius: 8px; margin: 0 0 14px; padding: 10px 12px 12px; }
+legend { padding: 0 6px; font-weight: 650; font-size: 0.9rem; color: var(--ink-soft); }
+
+.grid-controls { display: flex; flex-wrap: wrap; gap: 12px 18px; }
+.field { display: flex; flex-direction: column; gap: 3px; }
+.field label { font-size: 0.82rem; color: var(--ink-soft); }
+input, select, button {
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+input[type="number"] { width: 7.5em; }
+input[type="time"] { width: 8.5em; }
+button { cursor: pointer; background: var(--panel); }
+button:hover { border-color: var(--focus); }
+button[aria-pressed="true"] { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); }
+:is(input, select, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+table { border-collapse: collapse; width: 100%; font-size: 0.94rem; }
+th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--ink-soft); font-weight: 650; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.scroll-x { overflow-x: auto; }
+
+.dose-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 8px; }
+.dose-row .field { min-width: 0; }
+.dose-row select[data-role="drink"] { max-width: min(320px, 60vw); }
+
+#chart-wrap { overflow-x: auto; }
+svg.chart { display: block; width: 100%; min-width: 720px; height: auto; }
+svg.chart text { fill: var(--ink); font-size: 12px; font-family: inherit; }
+svg.chart .axis-line, svg.chart .tick-line { stroke: var(--rule); stroke-width: 1; }
+svg.chart .grid-line { stroke: var(--grid); stroke-width: 1; }
+svg.chart .panel-title { font-size: 13px; font-weight: 650; }
+svg.chart .panel-unit { font-size: 11px; fill: var(--ink-soft); }
+svg.chart .tick-label { font-size: 11px; fill: var(--ink-soft); }
+svg.chart .series-label { font-size: 11px; }
+svg.chart .sleep-rect { fill: var(--sleep); }
+svg.chart .sleep-label { font-size: 11px; fill: var(--ink-soft); }
+
+svg.chart .band-fill { stroke: var(--caffeine); stroke-width: 1.4; }
+svg.chart .pop-fill { stroke: var(--population); stroke-width: 1; stroke-dasharray: 2 3; fill: none; }
+svg.chart .mid-line { stroke: var(--caffeine); stroke-width: 1.6; stroke-dasharray: 7 4; fill: none; }
+svg.chart .threshold-line { stroke: var(--threshold); stroke-width: 1.5; stroke-dasharray: 1 4; }
+svg.chart .true-line { stroke: var(--true-s); stroke-width: 2.2; fill: none; }
+svg.chart .felt-line { stroke: var(--felt); stroke-width: 1.6; stroke-dasharray: 6 3; fill: none; }
+svg.chart .felt-fill { stroke: var(--felt); stroke-width: 1.2; }
+svg.chart .debt-fill { stroke: none; }
+svg.chart .c-line { stroke: var(--circadian); stroke-width: 2; stroke-dasharray: 9 3 2 3; fill: none; }
+svg.chart .bed-line { stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 4 3; }
+svg.chart .cursor-line { stroke: var(--ink); stroke-width: 1; }
+svg.chart .dose-mark { fill: var(--caffeine); stroke: var(--bg); stroke-width: 1; }
+svg.chart .bed-mark { fill: var(--ink); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; font-size: 0.88rem; }
+.legend-item { display: flex; gap: 7px; align-items: center; }
+.legend-item svg { flex: 0 0 auto; }
+
+.readout { display: flex; flex-wrap: wrap; gap: 14px; }
+.stat {
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 10px 12px;
+  min-width: 210px;
+  flex: 1 1 210px;
+  background: var(--bg);
+}
+.stat .k { font-size: 0.8rem; color: var(--ink-soft); display: block; }
+.stat .v { font-size: 1.16rem; font-variant-numeric: tabular-nums; }
+.stat .n { font-size: 0.8rem; color: var(--ink-soft); display: block; margin-top: 3px; }
+
+.cursor-readout { font-variant-numeric: tabular-nums; margin-top: 10px; }
+
+ul.tight { margin: 0 0 12px; padding-left: 20px; max-width: 74ch; }
+ul.tight li { margin-bottom: 5px; }
+
+.cite { font-size: 0.82rem; color: var(--ink-soft); }
+ol.sources { font-size: 0.88rem; padding-left: 22px; }
+ol.sources li { margin-bottom: 7px; }
+
+footer { margin-top: 40px; border-top: 1px solid var(--rule); padding-top: 14px; color: var(--ink-soft); font-size: 0.88rem; }
+
+@media (max-width: 620px) {
+  main { padding: 16px 12px 60px; }
+  h1 { font-size: 1.4rem; }
+  .stat { min-width: 100%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button, input, select { transition: border-color 120ms ease; }
+}
+
+</style>
+</head>
+<body>
+<main>
+
+  <div class="topbar">
+    <div>
+      <h1>caffeine-clock</h1>
+      <p class="sub">Caffeine pharmacokinetics and two-process sleep pressure, reported as
+        intervals because the half-life this all depends on varies several-fold between
+        healthy adults.</p>
+    </div>
+    <div class="theme-group">
+      <span class="cite">theme</span>
+      <button type="button" id="theme-auto" aria-pressed="true">auto</button>
+      <button type="button" id="theme-light" aria-pressed="false">light</button>
+      <button type="button" id="theme-dark" aria-pressed="false">dark</button>
+    </div>
+  </div>
+
+  <div id="render-error" role="alert"></div>
+
+  <div class="notice">
+    <p><strong>This is a calculator, and it is not medical advice.</strong> It runs population
+    averages through a two-compartment-free textbook model. It does not know your liver, and it
+    does not model pregnancy, oral contraceptives, smoking, liver disease, CYP1A2 genotype,
+    other medications, age or body composition. Every one of those moves the curve, several of
+    them by more than the width of the band drawn below. Do not make a medical decision with
+    it. If caffeine or sleep is causing you trouble, that is a conversation for a clinician
+    who can measure things this page cannot.</p>
+  </div>
+
+  <div id="input-problems"></div>
+
+  <section class="card">
+    <h2 style="margin-top:0">Your day</h2>
+    <div class="grid-controls">
+      <div class="field"><label for="wake">wake</label>
+        <input id="wake" type="time" value="07:00"></div>
+      <div class="field"><label for="bed">target bedtime</label>
+        <input id="bed" type="time" value="23:00"></div>
+      <div class="field"><label for="sleep">sleep window, hours</label>
+        <input id="sleep" type="number" min="1" max="14" step="0.5" value="8"></div>
+      <div class="field"><label for="threshold">threshold, mg</label>
+        <input id="threshold" type="number" min="0" max="500" step="5" value="50"></div>
+      <div class="field"><label for="latest">one more dose of, mg</label>
+        <input id="latest" type="number" min="0" max="800" step="10" value="100"></div>
+      <div class="field"><label for="mass">body mass, kg</label>
+        <input id="mass" type="number" min="20" max="250" step="1" value="70"></div>
+    </div>
+
+    <fieldset style="margin-top:14px">
+      <legend>doses</legend>
+      <div id="doses"></div>
+      <button type="button" id="add-dose">add a dose</button>
+      <p class="cite" style="margin-top:8px">Drinks carry the measured range from the table
+        further down this page. A range is the honest form: the same 16 oz brewed coffee from
+        one shop measured between 259 and 564 mg on six consecutive days.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>the uncertainty you are propagating</legend>
+      <div class="grid-controls">
+        <div class="field"><label for="hl-preset">preset</label>
+          <select id="hl-preset">
+            <option value="default">healthy adults, 3 to 7 h</option>
+            <option value="population">population spread, 2 to 10 h</option>
+            <option value="smoker">reported for smokers, 1.5 to 4 h</option>
+            <option value="contraceptive">reported with oral contraceptives, 6 to 14 h</option>
+            <option value="custom">custom</option>
+          </select></div>
+        <div class="field"><label for="hl-low">half-life low, h</label>
+          <input id="hl-low" type="number" min="1" max="24" step="0.5" value="3"></div>
+        <div class="field"><label for="hl-high">half-life high, h</label>
+          <input id="hl-high" type="number" min="1" max="24" step="0.5" value="7"></div>
+        <div class="field"><label for="tmax">time to peak, h</label>
+          <input id="tmax" type="number" min="0.1" max="3" step="0.05" value="0.75"></div>
+        <div class="field"><label for="mode">absorption model</label>
+          <select id="mode">
+            <option value="absorption">first-order absorption</option>
+            <option value="instant">instant bolus</option>
+          </select></div>
+        <div class="field"><label for="show-pop">
+          <input id="show-pop" type="checkbox" checked style="width:auto"> show the wider
+          population band</label></div>
+      </div>
+      <p class="cite" style="margin-top:8px">The presets are directional and come from the
+        reported-modifiers table below. None of them is a measurement of you. The only way to
+        narrow this band honestly is to measure your own clearance.</p>
+    </fieldset>
+  </section>
+
+  <section>
+    <h2>The three curves, on one shared time axis</h2>
+    <p>Milligrams of caffeine, sleep pressure and the circadian signal are three different
+      quantities in three different units. They are drawn as three stacked panels sharing one
+      time axis. A single chart with caffeine on the left axis and sleep pressure on the right
+      would let the choice of scales invent a relationship between them, so this page does not
+      offer one.</p>
+    <div id="chart-wrap" tabindex="0" role="img" aria-labelledby="chart-summary-label"
+         aria-describedby="chart-summary">
+      <svg id="chart" class="chart" viewBox="0 0 960 700"
+           preserveAspectRatio="xMinYMin meet"></svg>
+    </div>
+    <p id="chart-summary-label" class="cite">Caffeine, process S and process C over 24 hours.</p>
+    <p id="chart-summary" class="cite"></p>
+    <div class="legend" id="legend"></div>
+    <p class="cursor-readout" id="cursor-readout"></p>
+  </section>
+
+  <section>
+    <h2>What that means, as numbers</h2>
+    <div class="readout" id="readout"></div>
+  </section>
+
+  <section>
+    <h2>Caffeine masks sleep pressure, and does not remove it</h2>
+    <p>This is the part people get wrong, and it is the reason for the crash.</p>
+    <p>Adenosine builds up in the brain during waking hours and is one of the signals that
+      carries homeostatic sleep pressure, process S in Borb&eacute;ly's two-process model.
+      Caffeine is a competitive antagonist at adenosine A1 and A2A receptors. It sits in the
+      receptor that the signal would otherwise act on. The pressure keeps accumulating exactly
+      as it would have.</p>
+    <p>So in the model on this page, caffeine appears nowhere in the process S equations. The
+      functions that compute process S accept a starting value and a duration, and there is no
+      argument you could pass them to represent a coffee. The test suite asserts that the
+      process S curve is bit-for-bit identical whether you drink 800 mg or nothing. What
+      caffeine changes is the middle panel's second curve: how much of that pressure reaches
+      you.</p>
+    <p>Two things follow. Sleep pressure hidden by caffeine is still owed, which is the dotted
+      region in the middle panel. And when a dose clears, felt pressure rises to meet a true
+      pressure that has been climbing all along, so felt pressure can rise faster than true
+      pressure ever does. That is the crash, and the readout above reports the worst moment of
+      it for your schedule.</p>
+    <p class="cite">One honest caveat about that middle panel. The mechanism is well
+      supported. The two numbers that turn milligrams into a fraction of process S masked are
+      an illustrative assumption of this page with no fitted source, which is why the felt
+      curve is drawn as a band and why the numbers next to it should not be quoted. The shape
+      of the story is real. The height of it is a guess, and it is labelled as one.</p>
+  </section>
+
+  <section>
+    <h2>The model and every parameter in it</h2>
+    <div class="scroll-x" id="parameters"></div>
+  </section>
+
+  <section>
+    <h2>What actually moves your half-life</h2>
+    <p>Roughly 95 percent of caffeine's primary metabolism runs through the liver enzyme
+      CYP1A2, so anything that changes CYP1A2 activity moves the whole curve. This table is
+      reference material. The page deliberately does not apply any of it for you, because doing
+      so would amount to estimating your personal pharmacokinetics, which it cannot do.</p>
+    <div class="scroll-x" id="modifiers"></div>
+  </section>
+
+  <section>
+    <h2>How much caffeine is actually in the cup</h2>
+    <p>Dose uncertainty is frequently larger than half-life uncertainty, and it is easier to
+      forget. Every entry here is a range.</p>
+    <div class="scroll-x" id="drinks"></div>
+  </section>
+
+  <section>
+    <h2>Findings worth knowing</h2>
+    <div id="findings"></div>
+  </section>
+
+  <section>
+    <h2>Limitations</h2>
+    <ul class="tight">
+      <li>A one-compartment first-order model is a textbook approximation. Real caffeine
+        disposition involves saturable metabolism at high doses, active metabolites
+        (paraxanthine, theobromine, theophylline) that have their own effects and their own
+        kinetics, and distribution that is not instantaneous. None of that is here.</li>
+      <li>Your half-life is unknown to this page and cannot be inferred from anything it asks
+        you. The band is the whole point. If you want a single number, this is the wrong tool
+        and you should be suspicious of any tool that gives you one.</li>
+      <li>Pregnancy, oral contraceptives, liver disease, smoking, other medications and CYP1A2
+        genotype move the half-life outside the default band. Infancy is a different model
+        entirely.</li>
+      <li>Process S and process C are in arbitrary units. They are not a measurement of
+        anything about you, the phase of process C is inferred from your stated wake time
+        rather than measured, and process C is drawn as a single sinusoid, which puts its peak
+        earlier than the measured wake maintenance zone.</li>
+      <li>The masking mapping is an illustrative assumption with no fitted source. Treat the
+        felt-pressure numbers as an illustration of a mechanism.</li>
+      <li>The two processes are drawn separately and never added, because the relative
+        weighting between them is a model-fitting choice this page will not invent.</li>
+      <li>Nothing here is medical advice.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Sources</h2>
+    <p>Every number on this page traces to one of these <span id="citation-count">0</span>
+      references. Any figure without one is a bug.</p>
+    <div id="sources"></div>
+  </section>
+
+  <footer>
+    <p>caffeine-clock. Open source, MIT licensed. All computation happens in your browser and
+      this page makes no network requests. Catalog task HLTH-008.</p>
+  </footer>
+</main>
+
+<script>
+/**
+ * caffeine-clock core model.
+ *
+ * Pure deterministic math. No I/O, no network, no DOM. Loadable in Node for tests and
+ * inlined verbatim into index.html by scripts/build.js.
+ *
+ * Two independent pieces of published science live here:
+ *
+ *   1. Caffeine pharmacokinetics. First-order elimination, optionally with a first-order
+ *      absorption phase. The elimination half-life is an INPUT with a wide default band,
+ *      because it varies between healthy adults by a factor of several (see CITATIONS.nehlig2018).
+ *      Every curve this file produces for display is a band over that range, never one line.
+ *
+ *   2. The two-process model of sleep regulation (CITATIONS.borbely1982, CITATIONS.daan1984).
+ *      Process S is homeostatic sleep pressure. Process C is the circadian signal. Caffeine
+ *      appears nowhere in the process S equations, which is the point: caffeine antagonises
+ *      adenosine receptors (CITATIONS.fredholm1999) and blunts the EEG expression of sleep
+ *      pressure (CITATIONS.landolt2008), while S itself keeps accumulating.
+ *
+ * Every numeric constant below carries a `cite` key that resolves in CITATIONS.
+ * test/model.test.js fails if any cite key does not resolve.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.CaffeineModel = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  // ---------------------------------------------------------------------------
+  // Citations. Keys are referenced by every displayed number.
+  // ---------------------------------------------------------------------------
+
+  var CITATIONS = {
+    borbely1982: {
+      text: 'Borbély AA (1982). A two process model of sleep regulation. Human Neurobiology 1(3):195-204.',
+      url: 'https://pubmed.ncbi.nlm.nih.gov/7185792/'
+    },
+    daan1984: {
+      text: 'Daan S, Beersma DGM, Borbély AA (1984). Timing of human sleep: recovery process gated by a circadian pacemaker. American Journal of Physiology 246(2):R161-R183.',
+      url: 'https://doi.org/10.1152/ajpregu.1984.246.2.R161'
+    },
+    borbely2016: {
+      text: 'Borbély AA, Daan S, Wirz-Justice A, Deboer T (2016). The two-process model of sleep regulation: a reappraisal. Journal of Sleep Research 25(2):131-143.',
+      url: 'https://doi.org/10.1111/jsr.12371'
+    },
+    dijk1994: {
+      text: 'Dijk DJ, Czeisler CA (1994). Paradoxical timing of the circadian rhythm of sleep propensity serves to consolidate sleep and wakefulness in humans. Neuroscience Letters 166(1):63-68.',
+      url: 'https://doi.org/10.1016/0304-3940(94)90841-9'
+    },
+    strogatz1987: {
+      text: 'Strogatz SH, Kronauer RE, Czeisler CA (1987). Circadian pacemaker interferes with sleep onset at specific times each day: role in insomnia. American Journal of Physiology 253(1):R172-R178.',
+      url: 'https://doi.org/10.1152/ajpregu.1987.253.1.R172'
+    },
+    fredholm1999: {
+      text: 'Fredholm BB, Bättig K, Holmén J, Nehlig A, Zvartau EE (1999). Actions of caffeine in the brain with special reference to factors that contribute to its widespread use. Pharmacological Reviews 51(1):83-133.',
+      url: 'https://pubmed.ncbi.nlm.nih.gov/10049999/'
+    },
+    blanchard1983: {
+      text: 'Blanchard J, Sawers SJA (1983). The absolute bioavailability of caffeine in man. European Journal of Clinical Pharmacology 24(1):93-98.',
+      url: 'https://doi.org/10.1007/BF00613933'
+    },
+    arnaud2011: {
+      text: 'Arnaud MJ (2011). Pharmacokinetics and metabolism of natural methylxanthines in animal and man. Handbook of Experimental Pharmacology 200:33-91.',
+      url: 'https://doi.org/10.1007/978-3-642-13443-2_3'
+    },
+    nehlig2018: {
+      text: 'Nehlig A (2018). Interindividual differences in caffeine metabolism and factors driving caffeine consumption. Pharmacological Reviews 70(2):384-411.',
+      url: 'https://doi.org/10.1124/pr.117.014407'
+    },
+    gu1992: {
+      text: 'Gu L, Gonzalez FJ, Kalow W, Tang BK (1992). Biotransformation of caffeine, paraxanthine, theobromine and theophylline by cDNA-expressed human CYP1A2 and CYP2E1. Pharmacogenetics 2(2):73-77.',
+      url: 'https://doi.org/10.1097/00008571-199204000-00004'
+    },
+    sachse1999: {
+      text: 'Sachse C, Brockmöller J, Bauer S, Roots I (1999). Functional significance of a C to A polymorphism in intron 1 of the cytochrome P450 CYP1A2 gene tested with caffeine. British Journal of Clinical Pharmacology 47(4):445-449.',
+      url: 'https://doi.org/10.1046/j.1365-2125.1999.00898.x'
+    },
+    landolt1995: {
+      text: 'Landolt HP, Werth E, Borbély AA, Dijk DJ (1995). Caffeine intake (200 mg) in the morning affects human sleep and EEG power spectra at night. Brain Research 675(1-2):67-74.',
+      url: 'https://doi.org/10.1016/0006-8993(95)00040-W'
+    },
+    landolt2008: {
+      text: 'Landolt HP (2008). Sleep homeostasis: a role for adenosine in humans? Biochemical Pharmacology 75(11):2070-2079.',
+      url: 'https://doi.org/10.1016/j.bcp.2008.02.024'
+    },
+    drake2013: {
+      text: 'Drake C, Roehrs T, Shambroom J, Roth T (2013). Caffeine effects on sleep taken 0, 3, or 6 hours before going to bed. Journal of Clinical Sleep Medicine 9(11):1195-1200.',
+      url: 'https://doi.org/10.5664/jcsm.3170'
+    },
+    efsa2015: {
+      text: 'EFSA Panel on Dietetic Products, Nutrition and Allergies (2015). Scientific Opinion on the safety of caffeine. EFSA Journal 13(5):4102.',
+      url: 'https://doi.org/10.2903/j.efsa.2015.4102'
+    },
+    fda2018: {
+      text: 'U.S. Food and Drug Administration. Spilling the Beans: How Much Caffeine is Too Much? FDA Consumer Update.',
+      url: 'https://www.fda.gov/consumers/consumer-updates/spilling-beans-how-much-caffeine-too-much'
+    },
+    mccusker2003: {
+      text: 'McCusker RR, Goldberger BA, Cone EJ (2003). Caffeine content of specialty coffees. Journal of Analytical Toxicology 27(7):520-522.',
+      url: 'https://doi.org/10.1093/jat/27.7.520'
+    },
+    mccusker2006: {
+      text: 'McCusker RR, Fuehrlein B, Goldberger BA, Gold MS, Cone EJ (2006). Caffeine content of decaffeinated coffee. Journal of Analytical Toxicology 30(8):611-613.',
+      url: 'https://doi.org/10.1093/jat/30.8.611'
+    },
+    crozier2012: {
+      text: 'Crozier TWM, Stalmach A, Lean MEJ, Crozier A (2012). Espresso coffees, caffeine and chlorogenic acid intake: potential health implications. Food & Function 3(1):30-33.',
+      url: 'https://doi.org/10.1039/c1fo10240k'
+    },
+    usda: {
+      text: 'U.S. Department of Agriculture, Agricultural Research Service. FoodData Central.',
+      url: 'https://fdc.nal.usda.gov/'
+    },
+    label: {
+      text: 'Manufacturer declared caffeine content printed on the product label or published on the manufacturer product page.',
+      url: ''
+    }
+  };
+
+  // ---------------------------------------------------------------------------
+  // Pharmacokinetic parameters
+  // ---------------------------------------------------------------------------
+
+  // Reported elimination half-lives in healthy non-pregnant adults. Reported means cluster
+  // near 5 h. Individual values across studies span roughly 2 to 10 h before any of the
+  // modifiers in HALF_LIFE_MODIFIERS are applied. Two nested bands are published here and
+  // every headline number in this project is reported against both of them:
+  //
+  //   default band    3 to 7 h    the range most reviews summarise for healthy adults
+  //   population band 2 to 10 h   the spread of individual values reported across studies
+  //
+  // There is no default single value anywhere in this file. A point estimate is available
+  // only as `midOf`, and it exists to draw a reference line inside a band that is always
+  // drawn with it.
+  var HALF_LIFE = {
+    defaultLow: 3,
+    defaultHigh: 7,
+    populationLow: 2,
+    populationHigh: 10,
+    hardMin: 1,
+    hardMax: 24,
+    cite: ['fredholm1999', 'nehlig2018', 'arnaud2011'],
+    caveat: 'Reported half-life in healthy adults is commonly summarised as 3 to 7 hours, ' +
+      'around a mean near 5 hours, and individual values span roughly 2 to 10 hours across ' +
+      'studies. There is no way for this page to know yours. Roughly 95 percent of caffeine ' +
+      'clearance runs through the liver enzyme CYP1A2, so anything that changes CYP1A2 ' +
+      'activity moves the whole curve.'
+  };
+
+  // Time to peak plasma concentration after oral ingestion. Absorption is rapid and
+  // essentially complete, with bioavailability near 100 percent.
+  var TMAX = {
+    defaultHours: 0.75,
+    hardMin: 0.1,
+    hardMax: 3,
+    cite: ['blanchard1983', 'fredholm1999', 'arnaud2011'],
+    caveat: 'Peak plasma caffeine is reported roughly 15 to 120 minutes after ingestion, ' +
+      'depending on the drink, stomach contents and the individual. Absorption is close to ' +
+      'complete, so the total area under the curve barely depends on this number, but the ' +
+      'shape of the first hour does.'
+  };
+
+  // Documented, directional modifiers. Displayed as a read-only reference table. The tool
+  // deliberately does not apply these for you, because doing so would amount to estimating
+  // your personal pharmacokinetics, which it cannot do.
+  var HALF_LIFE_MODIFIERS = [
+    {
+      factor: 'CYP1A2 genotype (rs762551, the intron 1 C to A variant)',
+      direction: 'Associated with differences in CYP1A2 inducibility and caffeine metabolism.',
+      uncertainty: 'How much of the between-person variance in caffeine pharmacokinetics this ' +
+        'variant actually explains is contested, and reported effects are inconsistent. Treat a ' +
+        'consumer genotype report as weak evidence about your own curve.',
+      cite: ['sachse1999', 'nehlig2018']
+    },
+    {
+      factor: 'Combined oral contraceptives',
+      direction: 'Caffeine clearance is reduced, with half-life reported roughly doubled.',
+      uncertainty: 'Effect size varies with formulation and dose.',
+      cite: ['nehlig2018']
+    },
+    {
+      factor: 'Pregnancy',
+      direction: 'Clearance falls progressively; half-life is reported to rise several-fold by the third trimester.',
+      uncertainty: 'This tool is not built for pregnancy. Reported third-trimester values vary widely.',
+      cite: ['nehlig2018', 'arnaud2011']
+    },
+    {
+      factor: 'Cigarette smoking',
+      direction: 'Induces CYP1A2. Half-life is reported roughly 30 to 50 percent shorter.',
+      uncertainty: 'Depends on amount smoked, and reverses over days to weeks after quitting.',
+      cite: ['nehlig2018']
+    },
+    {
+      factor: 'Liver disease',
+      direction: 'Clearance falls; half-life is reported prolonged many-fold in severe cirrhosis.',
+      uncertainty: 'Ranges reported in liver disease are far outside this page’s default band. ' +
+        'Do not use this page to reason about caffeine with liver disease.',
+      cite: ['nehlig2018', 'arnaud2011']
+    },
+    {
+      factor: 'Infancy and early childhood',
+      direction: 'CYP1A2 is immature; neonatal half-life is measured in days, not hours.',
+      uncertainty: 'This page is for adults. The equations here do not describe a child.',
+      cite: ['arnaud2011']
+    }
+  ];
+
+  // Apparent volume of distribution, used only to convert modelled body content in mg into a
+  // plasma concentration in mg/L so the numbers can be compared with the concentrations
+  // reported in pharmacology papers. Caffeine distributes into total body water.
+  var VD = {
+    litresPerKg: 0.6,
+    hardMin: 0.4,
+    hardMax: 0.9,
+    cite: ['blanchard1983', 'arnaud2011'],
+    caveat: 'Roughly 0.6 L/kg is the commonly reported apparent volume of distribution. ' +
+      'Converting body content to a plasma concentration therefore inherits both this ' +
+      'uncertainty and the uncertainty in your body mass, so the mg/L figures here are ' +
+      'coarser than the mg figures they come from.'
+  };
+
+  var CYP1A2_SHARE = {
+    percent: 95,
+    cite: ['gu1992', 'nehlig2018'],
+    note: 'Approximately 95 percent of caffeine’s primary metabolism is CYP1A2-mediated.'
+  };
+
+  // ---------------------------------------------------------------------------
+  // Two-process model parameters
+  // ---------------------------------------------------------------------------
+
+  // Process S rises during wake as a saturating exponential toward an upper asymptote and
+  // falls during sleep toward a lower asymptote, with the time constants of the classic
+  // formulation. Units are arbitrary and normalised to 0..1.
+  var PROCESS_S = {
+    tauRiseHours: 18.2,
+    tauFallHours: 4.2,
+    upperAsymptote: 1,
+    lowerAsymptote: 0,
+    cite: ['borbely1982', 'daan1984', 'borbely2016'],
+    caveat: 'Process S is in arbitrary units on 0 to 1. It has no reading in milligrams and ' +
+      'it is not a clinical measurement. ' +
+      'The time constants are the population values of the classic formulation. Individual ' +
+      'kinetics of sleep pressure differ, and the reappraisal of the model discusses where the ' +
+      'single-exponential form breaks down.'
+  };
+
+  // Process C. The classic model modulates the sleep thresholds with a skewed sinusoid.
+  // This page draws the first harmonic only, which is a visible simplification: a pure
+  // sinusoid puts the wake-promoting peak exactly 12 h from the trough, whereas the measured
+  // wake maintenance zone sits in the 2 to 3 h before habitual bedtime, later than that.
+  var PROCESS_C = {
+    periodHours: 24,
+    troughHoursBeforeWake: 2,
+    cite: ['daan1984', 'dijk1994', 'strogatz1987', 'borbely2016'],
+    caveat: 'Drawn as a single sinusoid in arbitrary units. Its amplitude is NOT on the same ' +
+      'scale as process S and the two are deliberately not added together here, because the ' +
+      'relative weighting is a model-fitting choice this page will not invent. The phase is ' +
+      'guessed from your stated wake time using the clinical approximation that the circadian ' +
+      'trough falls about 2 hours before habitual wake. Real phase needs melatonin or ' +
+      'temperature measurement.'
+  };
+
+  // Caffeine's effect on process S.
+  //
+  // Read this before reading the code below it, because the arithmetic is easy and the
+  // interpretation is where people go wrong.
+  //
+  // Adenosine accumulates during wake and is one of the signals that carries homeostatic
+  // sleep pressure. Caffeine is a competitive antagonist at adenosine A1 and A2A receptors,
+  // so it occupies the receptor the signal would otherwise act on. The accumulated pressure
+  // stays exactly where it was. What changes is how much of it reaches you.
+  //
+  // Two consequences follow, and both are modelled here:
+  //
+  //   1. Caffeine appears NOWHERE in processSWake or processSSleep. Those functions describe
+  //      the true underlying process S, and they are written so that no caffeine argument
+  //      can be passed to them. If a future edit adds one, that is a bug.
+  //   2. The crash is the gap closing. Felt pressure is true S minus the masked part. As
+  //      caffeine clears, the masked part shrinks back toward zero and felt pressure rises
+  //      to meet a true S that has been climbing the whole time. Felt pressure can therefore
+  //      rise faster than true S ever does, which is what a crash is.
+  //
+  // The occupancy curve below is a plain Hill/Emax saturation in modelled body content. Its
+  // two numbers are a STATED ILLUSTRATIVE ASSUMPTION and are not fitted to any dataset. No
+  // published model gives a validated quantitative mapping from plasma caffeine to a
+  // fraction of process S masked. They are exposed as inputs, and the page draws the felt
+  // curve as a band over them, precisely so that nobody reads a number off this part of the
+  // model and believes it. The direction of the effect is well supported. The scale is not.
+  var MASKING = {
+    ec50Mg: 100,
+    ec50Low: 50,
+    ec50High: 200,
+    emax: 0.7,
+    emaxLow: 0.4,
+    emaxHigh: 0.9,
+    hill: 1,
+    fitted: false,
+    cite: ['fredholm1999', 'landolt2008', 'landolt1995'],
+    caveat: 'The mechanism (competitive adenosine receptor antagonism, reduced EEG ' +
+      'expression of sleep pressure) is well supported. The two numbers that turn milligrams ' +
+      'into a fraction of process S masked are an illustrative assumption of this page with ' +
+      'no fitted source, which is why they are drawn as a band and exposed as inputs. Do not ' +
+      'quote a masked-pressure figure from this page as a measurement.'
+  };
+
+  // ---------------------------------------------------------------------------
+  // Caffeine content of common drinks. Ranges, never single values.
+  // ---------------------------------------------------------------------------
+
+  var DRINKS = [
+    {
+      id: 'brewed-coffee',
+      label: 'Brewed coffee',
+      serving: '8 fl oz / 240 mL',
+      lowMg: 80,
+      highMg: 100,
+      cite: ['fda2018', 'usda'],
+      note: 'The FDA quotes 80 to 100 mg for an 8 oz cup. Measured retail specialty coffee is ' +
+        'far wider than that: the same 16 oz brewed coffee from one shop was measured between ' +
+        '259 and 564 mg on six consecutive days, so 130 to 282 mg per 8 oz.',
+      wideCite: ['mccusker2003']
+    },
+    {
+      id: 'specialty-drip-large',
+      label: 'Large specialty drip coffee, as actually measured',
+      serving: '16 fl oz / 470 mL',
+      lowMg: 259,
+      highMg: 564,
+      cite: ['mccusker2003'],
+      note: 'Same shop, same menu item, six consecutive days. This entry exists to show that ' +
+        'brew variability is larger than most of the differences people worry about.'
+    },
+    {
+      id: 'espresso',
+      label: 'Espresso, one shot',
+      serving: '~30 mL',
+      lowMg: 51,
+      highMg: 322,
+      cite: ['crozier2012'],
+      note: 'Twenty espressos bought from twenty coffee shops in one city contained 51 to 322 mg ' +
+        'of caffeine per serving. Serving volume also varied. A label figure near 60 to 80 mg is ' +
+        'a convention that says nothing about the cup in front of you.'
+    },
+    {
+      id: 'instant-coffee',
+      label: 'Instant coffee',
+      serving: '8 fl oz / 240 mL',
+      lowMg: 27,
+      highMg: 173,
+      cite: ['usda', 'mccusker2003'],
+      note: 'Depends entirely on how much powder went in.'
+    },
+    {
+      id: 'decaf-coffee',
+      label: 'Decaffeinated coffee',
+      serving: '8 fl oz / 240 mL',
+      lowMg: 2,
+      highMg: 15,
+      cite: ['fda2018', 'mccusker2006'],
+      note: 'Decaffeinated is not caffeine free. Measured 16 oz decaf servings contained ' +
+        'roughly 9 to 14 mg.'
+    },
+    {
+      id: 'black-tea',
+      label: 'Black tea',
+      serving: '8 fl oz / 240 mL',
+      lowMg: 30,
+      highMg: 50,
+      cite: ['fda2018', 'usda'],
+      note: 'Steep time and leaf quantity dominate.'
+    },
+    {
+      id: 'green-tea',
+      label: 'Green tea',
+      serving: '8 fl oz / 240 mL',
+      lowMg: 30,
+      highMg: 50,
+      cite: ['fda2018', 'usda'],
+      note: 'The FDA quotes the same 30 to 50 mg range for green and black tea.'
+    },
+    {
+      id: 'energy-drink',
+      label: 'Energy drink, generic',
+      serving: '8 fl oz / 240 mL',
+      lowMg: 40,
+      highMg: 250,
+      cite: ['fda2018'],
+      note: 'The widest labelled range of anything in this table. Read the can.'
+    },
+    {
+      id: 'red-bull',
+      label: 'Red Bull',
+      serving: '8.4 fl oz / 250 mL can',
+      lowMg: 80,
+      highMg: 80,
+      cite: ['label'],
+      note: 'Single declared label value, not a measured range. Declared values are not ' +
+        'guaranteed to match any individual can.'
+    },
+    {
+      id: 'monster',
+      label: 'Monster Energy, original',
+      serving: '16 fl oz / 473 mL can',
+      lowMg: 160,
+      highMg: 160,
+      cite: ['label'],
+      note: 'Single declared label value, not a measured range.'
+    },
+    {
+      id: 'cola',
+      label: 'Cola soft drink',
+      serving: '12 fl oz / 355 mL can',
+      lowMg: 30,
+      highMg: 47,
+      cite: ['usda', 'label'],
+      note: 'Diet colas are often at the higher end of this range than their sugared versions.'
+    },
+    {
+      id: 'dark-chocolate',
+      label: 'Dark chocolate, 70 to 85 percent cacao',
+      serving: '1 oz / 28 g',
+      lowMg: 15,
+      highMg: 25,
+      cite: ['usda'],
+      note: 'Scales with cacao percentage.'
+    },
+    {
+      id: 'caffeine-tablet',
+      label: 'Caffeine tablet',
+      serving: '1 tablet',
+      lowMg: 100,
+      highMg: 200,
+      cite: ['label'],
+      note: 'Declared label strength. Tablets are the only entry here whose dose is actually known.'
+    }
+  ];
+
+  // Population-level findings worth knowing, quoted as findings and not as instructions.
+  var FINDINGS = [
+    {
+      claim: '400 mg of caffeine taken 6 hours before bedtime measurably disrupted sleep in a ' +
+        'controlled trial, reducing objectively measured total sleep time by more than an hour ' +
+        'relative to placebo. Participants did not reliably notice.',
+      cite: ['drake2013'],
+      caveat: 'Twelve healthy normal sleepers, one dose level. It says an effect exists at that ' +
+        'timing, not what will happen to you.'
+    },
+    {
+      claim: '200 mg of caffeine taken in the morning still altered sleep EEG the following ' +
+        'night, including reduced slow-wave activity.',
+      cite: ['landolt1995'],
+      caveat: 'Small crossover study in young men.'
+    },
+    {
+      claim: 'Caffeine is a competitive antagonist at adenosine A1 and A2A receptors. It blocks ' +
+        'the signal that accumulated sleep pressure uses, and it reduces the EEG expression of ' +
+        'that pressure. It does not metabolise or discharge the pressure itself.',
+      cite: ['fredholm1999', 'landolt2008'],
+      caveat: 'The adenosine account of sleep homeostasis in humans is well supported but not complete.'
+    },
+    {
+      claim: 'EFSA concluded that single doses up to 200 mg, and habitual intake up to 400 mg ' +
+        'per day, do not raise safety concerns for healthy non-pregnant adults, and noted that ' +
+        'doses around 100 mg close to bedtime may affect sleep onset and duration in some adults.',
+      cite: ['efsa2015'],
+      caveat: 'A population safety assessment. It is not a recommendation for you and this page ' +
+        'is not making one.'
+    }
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Pharmacokinetics
+  // ---------------------------------------------------------------------------
+
+  /** ES5-safe shallow copy, so this file needs no transpile step to run in a browser. */
+  function assign(target) {
+    for (var i = 1; i < arguments.length; i++) {
+      var src = arguments[i];
+      if (!src) continue;
+      for (var k in src) if (Object.prototype.hasOwnProperty.call(src, k)) target[k] = src[k];
+    }
+    return target;
+  }
+
+  function requireFinite(name, value) {
+    if (typeof value !== 'number' || !isFinite(value)) {
+      throw new TypeError(name + ' must be a finite number, got ' + String(value));
+    }
+    return value;
+  }
+
+  function requirePositive(name, value) {
+    requireFinite(name, value);
+    if (value <= 0) throw new RangeError(name + ' must be greater than zero, got ' + value);
+    return value;
+  }
+
+  /** Elimination rate constant, per hour, from a half-life in hours. */
+  function eliminationRate(halfLifeHours) {
+    return Math.LN2 / requirePositive('halfLifeHours', halfLifeHours);
+  }
+
+  /**
+   * Fraction of an instantaneously absorbed dose still in the body after `hours`.
+   * Exactly 0.5 after one half-life, 0.25 after two. Hand-checkable by construction.
+   */
+  function decayFraction(hours, halfLifeHours) {
+    requireFinite('hours', hours);
+    requirePositive('halfLifeHours', halfLifeHours);
+    if (hours <= 0) return hours === 0 ? 1 : 0;
+    return Math.pow(0.5, hours / halfLifeHours);
+  }
+
+  /**
+   * Absorption rate constant ka, per hour, such that the one-compartment model with
+   * first-order absorption peaks exactly at tmaxHours.
+   *
+   * tmax = ln(ka/ke) / (ka - ke), so ka is the root of f(ka) = ln(ka/ke) - tmax*(ka - ke)
+   * above ka = 1/tmax, where f is strictly decreasing. Bisection, no dependencies.
+   *
+   * Throws when the request is physically inconsistent, which happens when elimination is
+   * fast enough that no absorption rate can put the peak that late (ke >= 1/tmax). Callers
+   * must handle this rather than silently substituting a different curve.
+   */
+  function solveAbsorptionRate(halfLifeHours, tmaxHours) {
+    var ke = eliminationRate(halfLifeHours);
+    requirePositive('tmaxHours', tmaxHours);
+    if (ke >= 1 / tmaxHours) {
+      throw new RangeError(
+        'no absorption rate can place the peak at tmax=' + tmaxHours + ' h with a half-life of ' +
+        halfLifeHours + ' h (elimination rate ' + ke.toFixed(4) + '/h is at or above 1/tmax). ' +
+        'Reduce tmax or raise the half-life.'
+      );
+    }
+    var f = function (ka) { return Math.log(ka / ke) - tmaxHours * (ka - ke); };
+    var lo = 1 / tmaxHours;   // f(lo) > 0 whenever ke < 1/tmax
+    var hi = lo * 2;
+    var guard = 0;
+    while (f(hi) > 0) {
+      hi *= 2;
+      if (++guard > 200) throw new RangeError('absorption rate solve failed to bracket a root');
+    }
+    for (var i = 0; i < 200; i++) {
+      var mid = 0.5 * (lo + hi);
+      if (f(mid) > 0) lo = mid; else hi = mid;
+    }
+    return 0.5 * (lo + hi);
+  }
+
+  // The bisection above costs 200 iterations and the dose-timing search calls it hundreds of
+  // thousands of times with the same two arguments. Memoised on the exact argument pair, so
+  // the cached value is bit-identical to the computed one. Cleared by clearCaches() in tests.
+  var kaCache = {};
+  var kaCacheHits = 0;
+
+  function absorptionRate(halfLifeHours, tmaxHours) {
+    var key = halfLifeHours + '|' + tmaxHours;
+    if (Object.prototype.hasOwnProperty.call(kaCache, key)) {
+      kaCacheHits++;
+      return kaCache[key];
+    }
+    var v = solveAbsorptionRate(halfLifeHours, tmaxHours);
+    kaCache[key] = v;
+    return v;
+  }
+
+  function clearCaches() {
+    kaCache = {};
+    kaCacheHits = 0;
+    return true;
+  }
+
+  /**
+   * Caffeine in the body from one dose, `hoursSince` hours after ingestion, in mg.
+   *
+   * mode 'instant'    : A(t) = D * 2^(-t/h). The idealised bolus. Overstates the first hour.
+   * mode 'absorption' : one-compartment, first-order in and first-order out,
+   *                     A(t) = D * ka/(ka-ke) * (e^(-ke t) - e^(-ka t)),
+   *                     with bioavailability taken as 1 (absorption is near complete).
+   *
+   * Both are real code paths reachable from the UI.
+   */
+  function amountFromDose(doseMg, hoursSince, halfLifeHours, options) {
+    requireFinite('doseMg', doseMg);
+    if (doseMg < 0) throw new RangeError('doseMg must not be negative, got ' + doseMg);
+    requireFinite('hoursSince', hoursSince);
+    requirePositive('halfLifeHours', halfLifeHours);
+    var opts = options || {};
+    var mode = opts.mode || 'absorption';
+    if (mode !== 'instant' && mode !== 'absorption') {
+      throw new RangeError('unknown mode: ' + String(mode));
+    }
+    if (hoursSince < 0 || doseMg === 0) return 0;
+    if (mode === 'instant') return doseMg * decayFraction(hoursSince, halfLifeHours);
+
+    var ke = eliminationRate(halfLifeHours);
+    var tmax = opts.tmaxHours === undefined ? TMAX.defaultHours : opts.tmaxHours;
+    var ka = absorptionRate(halfLifeHours, tmax);
+    if (hoursSince === 0) return 0;
+    // ka > ke strictly, guaranteed by solveAbsorptionRate, so the denominator is safe.
+    return doseMg * (ka / (ka - ke)) *
+      (Math.exp(-ke * hoursSince) - Math.exp(-ka * hoursSince));
+  }
+
+  /**
+   * Mass balance for one dose at time `hoursSince`, in mg.
+   *
+   * Every milligram swallowed is in exactly one of three places: still in the gut and not yet
+   * absorbed, in the body, or eliminated. Bioavailability is taken as 1, so nothing leaves by
+   * a fourth route and the three must sum to the dose exactly. That identity is not a
+   * modelling choice, it is arithmetic, so the test suite asserts it to floating point
+   * tolerance and any accumulation bug in amountFromDose breaks it.
+   *
+   *   instant mode:    unabsorbed is 0 by definition
+   *   absorption mode: unabsorbed(t) = D * e^(-ka t)
+   *
+   * `eliminated` is derived from the closed-form AUC. test/model.test.js recomputes the same
+   * quantity by numerically integrating amountFromDose with Simpson's rule, which shares no
+   * code with the closed form, because a check that reuses the expression it is checking
+   * cannot catch an error in that expression.
+   */
+  function aucFromDose(doseMg, hours, halfLifeHours, options) {
+    requireFinite('doseMg', doseMg);
+    requireFinite('hours', hours);
+    requirePositive('halfLifeHours', halfLifeHours);
+    var opts = options || {};
+    var mode = opts.mode || 'absorption';
+    if (hours <= 0 || doseMg === 0) return 0;
+    var ke = eliminationRate(halfLifeHours);
+    if (mode === 'instant') return doseMg * (1 - Math.exp(-ke * hours)) / ke;
+    if (mode !== 'absorption') throw new RangeError('unknown mode: ' + String(mode));
+    var tmax = opts.tmaxHours === undefined ? TMAX.defaultHours : opts.tmaxHours;
+    var ka = absorptionRate(halfLifeHours, tmax);
+    return doseMg * (ka / (ka - ke)) *
+      ((1 - Math.exp(-ke * hours)) / ke - (1 - Math.exp(-ka * hours)) / ka);
+  }
+
+  /** Total AUC from time zero to infinity. Equals dose / ke for any bioavailable-1 model. */
+  function aucTotal(doseMg, halfLifeHours) {
+    return requireFinite('doseMg', doseMg) / eliminationRate(halfLifeHours);
+  }
+
+  function massBalance(doseMg, hours, halfLifeHours, options) {
+    var opts = options || {};
+    var mode = opts.mode || 'absorption';
+    var ke = eliminationRate(halfLifeHours);
+    var remaining = amountFromDose(doseMg, hours, halfLifeHours, opts);
+    var eliminated = ke * aucFromDose(doseMg, hours, halfLifeHours, opts);
+    var unabsorbed = 0;
+    if (mode === 'absorption' && hours > 0) {
+      var tmax = opts.tmaxHours === undefined ? TMAX.defaultHours : opts.tmaxHours;
+      unabsorbed = doseMg * Math.exp(-absorptionRate(halfLifeHours, tmax) * hours);
+    } else if (mode === 'absorption') {
+      unabsorbed = doseMg;
+    }
+    return {
+      dose: doseMg,
+      remaining: remaining,
+      eliminated: eliminated,
+      unabsorbed: unabsorbed,
+      total: remaining + eliminated + unabsorbed,
+      residualMg: remaining + eliminated + unabsorbed - doseMg
+    };
+  }
+
+  /** Plasma concentration in mg/L implied by a body content in mg. See VD.caveat. */
+  function plasmaConcentration(bodyMg, bodyMassKg, litresPerKg) {
+    requireFinite('bodyMg', bodyMg);
+    requirePositive('bodyMassKg', bodyMassKg);
+    var vd = litresPerKg === undefined ? VD.litresPerKg : requirePositive('litresPerKg', litresPerKg);
+    return bodyMg / (vd * bodyMassKg);
+  }
+
+  /**
+   * The milligrams of one dose entry, taking the low, high or middle of its range.
+   *
+   * A dose may be given as an exact figure (`mg`, a weighed tablet) or as a range
+   * (`mgLow`/`mgHigh`, anything poured from a pot). Dose uncertainty is often larger than
+   * half-life uncertainty: measured espresso from twenty shops in one city spanned 51 to
+   * 322 mg. A tool that propagates one and silently fixes the other is misleading about
+   * which unknown dominates.
+   */
+  function doseMgOf(d, which) {
+    var lo = d.mgLow === undefined ? d.mg : d.mgLow;
+    var hi = d.mgHigh === undefined ? d.mg : d.mgHigh;
+    requireFinite('dose mg low', lo);
+    requireFinite('dose mg high', hi);
+    if (hi < lo) throw new RangeError('dose mgHigh (' + hi + ') is below mgLow (' + lo + ')');
+    if (which === 'low') return lo;
+    if (which === 'high') return hi;
+    if (which === undefined || which === 'mid') return 0.5 * (lo + hi);
+    throw new RangeError('unknown dose side: ' + String(which));
+  }
+
+  /**
+   * Total caffeine in the body at `hours` past the window origin, summing all doses.
+   *
+   * Superposition holds because the compartment model is linear: doses do not interact, so
+   * the total is the plain sum of the individual curves. That is asserted directly by the
+   * test suite, since an off-by-one or an overwrite in this loop is the classic accumulation
+   * bug and it looks perfectly reasonable in a plot.
+   */
+  function totalAmount(doses, hours, halfLifeHours, options) {
+    if (!Array.isArray(doses)) throw new TypeError('doses must be an array');
+    var opts = options || {};
+    var which = opts.doseSide;
+    var sum = 0;
+    for (var i = 0; i < doses.length; i++) {
+      var d = doses[i];
+      var t = hours - (d.hoursFromStart === undefined ? 0 : d.hoursFromStart);
+      sum += amountFromDose(doseMgOf(d, which), t, halfLifeHours, opts);
+    }
+    return sum;
+  }
+
+  /** Evenly spaced time grid in hours from the window origin. */
+  function timeGrid(hoursSpan, stepHours) {
+    requirePositive('hoursSpan', hoursSpan);
+    requirePositive('stepHours', stepHours);
+    var n = Math.round(hoursSpan / stepHours);
+    var grid = new Array(n + 1);
+    for (var i = 0; i <= n; i++) grid[i] = i * stepHours;
+    return grid;
+  }
+
+  /**
+   * Envelope of caffeine curves across a half-life range.
+   *
+   * The band is computed as the pointwise min and max over `samples` half-lives spanning
+   * [halfLifeLow, halfLifeHigh], rather than by assuming that the extreme half-lives give the
+   * extreme amounts. With an absorption phase that assumption is not obviously true near t=0,
+   * and a band that quietly inverted would be worse than a wide one. min <= max therefore
+   * holds by construction, and the test suite checks it anyway.
+   *
+   * Returns { grid, low, high, mid, halfLives } with all arrays the same length as the grid.
+   */
+  function caffeineBand(doses, grid, halfLifeLow, halfLifeHigh, options) {
+    requirePositive('halfLifeLow', halfLifeLow);
+    requirePositive('halfLifeHigh', halfLifeHigh);
+    if (halfLifeHigh < halfLifeLow) {
+      throw new RangeError('halfLifeHigh (' + halfLifeHigh + ') is below halfLifeLow (' + halfLifeLow + ')');
+    }
+    var opts = options || {};
+    var samples = opts.samples === undefined ? 9 : opts.samples;
+    if (samples < 2) samples = 2;
+    var halfLives = [];
+    if (halfLifeHigh === halfLifeLow) {
+      halfLives.push(halfLifeLow);
+    } else {
+      for (var s = 0; s < samples; s++) {
+        halfLives.push(halfLifeLow + (halfLifeHigh - halfLifeLow) * (s / (samples - 1)));
+      }
+    }
+    var midHalfLife = 0.5 * (halfLifeLow + halfLifeHigh);
+    // Dose enters amountFromDose as a positive linear factor, so the amount is strictly
+    // increasing in dose at every time. The minimum over the joint (dose, half-life) space is
+    // therefore reached with every dose at its low end, and the maximum with every dose at its
+    // high end. Only the half-life needs searching.
+    var lowOpts = assign({}, opts); lowOpts.doseSide = 'low';
+    var highOpts = assign({}, opts); highOpts.doseSide = 'high';
+    var midOpts = assign({}, opts); midOpts.doseSide = 'mid';
+    var low = [], high = [], mid = [];
+    for (var i = 0; i < grid.length; i++) {
+      var t = grid[i];
+      var lo = Infinity, hi = -Infinity;
+      for (var j = 0; j < halfLives.length; j++) {
+        var a = totalAmount(doses, t, halfLives[j], lowOpts);
+        var b = totalAmount(doses, t, halfLives[j], highOpts);
+        if (a < lo) lo = a;
+        if (b > hi) hi = b;
+      }
+      low.push(lo);
+      high.push(hi);
+      mid.push(totalAmount(doses, t, midHalfLife, midOpts));
+    }
+    return {
+      grid: grid, low: low, high: high, mid: mid,
+      halfLives: halfLives, midHalfLife: midHalfLife,
+      halfLifeLow: halfLifeLow, halfLifeHigh: halfLifeHigh
+    };
+  }
+
+  /** Band values at one arbitrary time, for example a bedtime that is off the grid. */
+  function caffeineBandAt(doses, hours, halfLifeLow, halfLifeHigh, options) {
+    var b = caffeineBand(doses, [hours], halfLifeLow, halfLifeHigh, options);
+    return { low: b.low[0], high: b.high[0], mid: b.mid[0] };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Two-process model
+  // ---------------------------------------------------------------------------
+
+  /** Process S during wake: saturating rise toward the upper asymptote. */
+  function processSWake(s0, hours) {
+    requireFinite('s0', s0);
+    requireFinite('hours', hours);
+    var U = PROCESS_S.upperAsymptote;
+    return U - (U - s0) * Math.exp(-hours / PROCESS_S.tauRiseHours);
+  }
+
+  /** Process S during sleep: exponential decay toward the lower asymptote. */
+  function processSSleep(s0, hours) {
+    requireFinite('s0', s0);
+    requireFinite('hours', hours);
+    var L = PROCESS_S.lowerAsymptote;
+    return L + (s0 - L) * Math.exp(-hours / PROCESS_S.tauFallHours);
+  }
+
+  /** True when clock hour `h` falls inside the sleep window, handling midnight wrap. */
+  function isAsleep(hour, bedHour, wakeHour) {
+    var h = ((hour % 24) + 24) % 24;
+    if (bedHour === wakeHour) return false;
+    if (bedHour < wakeHour) return h >= bedHour && h < wakeHour;
+    return h >= bedHour || h < wakeHour;
+  }
+
+  /**
+   * Process S over a 24 hour window, run to a steady state so that S(t) == S(t+24).
+   *
+   * Integrated forward through repeated days with the exact analytic solution applied
+   * stepwise, which is exact for a fixed sleep schedule because each step is entirely
+   * inside wake or inside sleep.
+   */
+  function processSCurve(options) {
+    var o = options || {};
+    var bedHour = requireFinite('bedHour', o.bedHour === undefined ? 23 : o.bedHour);
+    var wakeHour = requireFinite('wakeHour', o.wakeHour === undefined ? 7 : o.wakeHour);
+    var startHour = requireFinite('startHour', o.startHour === undefined ? wakeHour : o.startHour);
+    var span = o.hoursSpan === undefined ? 24 : requirePositive('hoursSpan', o.hoursSpan);
+    var step = o.stepHours === undefined ? 5 / 60 : requirePositive('stepHours', o.stepHours);
+    var settleDays = o.settleDays === undefined ? 30 : o.settleDays;
+
+    var s = 0.5;
+    var hour = startHour;
+    var i, steps = Math.round(24 / step);
+    for (var day = 0; day < settleDays; day++) {
+      for (i = 0; i < steps; i++) {
+        s = isAsleep(hour + step / 2, bedHour, wakeHour) ? processSSleep(s, step) : processSWake(s, step);
+        hour += step;
+      }
+    }
+    var grid = timeGrid(span, step);
+    var values = [s];
+    for (i = 1; i < grid.length; i++) {
+      s = isAsleep(startHour + grid[i] - step / 2, bedHour, wakeHour)
+        ? processSSleep(s, step)
+        : processSWake(s, step);
+      values.push(s);
+    }
+    return { grid: grid, values: values, startHour: startHour, stepHours: step };
+  }
+
+  /**
+   * Process C, the circadian signal, drawn as wake-promoting strength in arbitrary units
+   * on [-1, 1]. Trough (maximum sleep propensity) is placed PROCESS_C.troughHoursBeforeWake
+   * before habitual wake. See PROCESS_C.caveat: first harmonic only, phase inferred.
+   */
+  function processC(clockHour, wakeHour) {
+    requireFinite('clockHour', clockHour);
+    requireFinite('wakeHour', wakeHour);
+    var trough = wakeHour - PROCESS_C.troughHoursBeforeWake;
+    return -Math.cos(2 * Math.PI * (clockHour - trough) / PROCESS_C.periodHours);
+  }
+
+  function processCCurve(startHour, grid, wakeHour) {
+    var out = [];
+    for (var i = 0; i < grid.length; i++) out.push(processC(startHour + grid[i], wakeHour));
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Caffeine acting on process S: masking, not removal
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Fraction of process S that a given body content of caffeine masks from you.
+   *
+   * Emax saturation: occupancy = emax * C^h / (EC50^h + C^h). Returns 0 at zero caffeine and
+   * approaches emax, never 1, because antagonism is competitive and incomplete.
+   *
+   * See MASKING.caveat. These numbers are an illustrative assumption of this page.
+   */
+  function maskedFraction(caffeineMg, params) {
+    requireFinite('caffeineMg', caffeineMg);
+    var p = assign({}, MASKING, params || {});
+    if (caffeineMg <= 0) return 0;
+    var c = Math.pow(caffeineMg, p.hill);
+    var e = Math.pow(p.ec50Mg, p.hill);
+    return p.emax * c / (e + c);
+  }
+
+  /**
+   * Felt sleep pressure: what process S feels like with caffeine on board.
+   *
+   *   feltS = trueS * (1 - maskedFraction(caffeine))
+   *
+   * trueS is passed in and returned untouched. Caffeine scales what reaches you and leaves
+   * the underlying quantity alone, which is the entire distinction this project exists to
+   * make. `debt` is the part of your true sleep pressure that caffeine is currently hiding.
+   * It is still there and it is still growing.
+   */
+  function feltSleepPressure(trueS, caffeineMg, params) {
+    requireFinite('trueS', trueS);
+    var masked = maskedFraction(caffeineMg, params);
+    var felt = trueS * (1 - masked);
+    return { trueS: trueS, felt: felt, maskedFraction: masked, debt: trueS - felt };
+  }
+
+  /**
+   * The crash, quantified from a felt-pressure series.
+   *
+   * The quantity reported is the unmasking rate, the rate at which felt pressure is rising
+   * faster than true pressure is:
+   *
+   *     unmasking(t) = d(felt)/dt - d(trueS)/dt
+   *
+   * That difference is the hidden debt being handed back. It is zero with no caffeine on
+   * board, negative while a dose is being absorbed (pressure is being hidden), and positive
+   * while a dose is clearing. Its maximum is the worst moment of the crash, and it comes with
+   * the hour it happens and the two component rates so the reader can see the arithmetic.
+   *
+   * A rate of change is undefined for a series of fewer than two points, so that case returns
+   * ok:false with a reason rather than a zero that reads like a measurement.
+   *
+   * `options.awake` is an optional boolean array the same length as the grid. Steps that touch
+   * sleep are skipped when it is supplied, because at sleep onset true S starts falling fast
+   * while the masked fraction of it falls more slowly, which makes the difference above
+   * positive for a reason that has nothing to do with a crash. Leaving that step in produced a
+   * confident 'worst crash at 23:05' on a scenario whose last dose was ten hours earlier.
+   */
+  function crashMetrics(grid, feltValues, trueValues, options) {
+    if (grid.length !== feltValues.length || grid.length !== trueValues.length) {
+      throw new RangeError('crashMetrics: series lengths differ');
+    }
+    if (grid.length < 2) {
+      return { ok: false, reason: 'a rate of change needs at least two samples, got ' + grid.length };
+    }
+    var awake = (options || {}).awake;
+    if (awake !== undefined && awake.length !== grid.length) {
+      throw new RangeError('crashMetrics: awake flags length differs from grid');
+    }
+    var best = null;
+    var peakDebt = { debt: -Infinity, hours: grid[0] };
+    for (var i = 1; i < grid.length; i++) {
+      var dt = grid[i] - grid[i - 1];
+      if (dt <= 0) continue;
+      if (awake !== undefined && !(awake[i] && awake[i - 1])) continue;
+      var feltRate = (feltValues[i] - feltValues[i - 1]) / dt;
+      var trueRate = (trueValues[i] - trueValues[i - 1]) / dt;
+      var unmasking = feltRate - trueRate;
+      if (best === null || unmasking > best.unmasking) {
+        best = { unmasking: unmasking, feltRate: feltRate, trueRate: trueRate, hours: grid[i] };
+      }
+      var debt = trueValues[i] - feltValues[i];
+      if (debt > peakDebt.debt) peakDebt = { debt: debt, hours: grid[i] };
+    }
+    if (best === null) {
+      return {
+        ok: false,
+        reason: 'no time step in the grid was both positive in duration and entirely awake'
+      };
+    }
+    return {
+      ok: true,
+      unmaskingPerHour: best.unmasking,
+      feltRisePerHour: best.feltRate,
+      trueRisePerHour: best.trueRate,
+      hours: best.hours,
+      peakHiddenDebt: peakDebt.debt,
+      peakHiddenDebtHours: peakDebt.hours,
+      ratio: best.trueRate === 0 ? null : best.feltRate / best.trueRate
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Latest usable dose time
+  // ---------------------------------------------------------------------------
+
+  /**
+   * The latest time you could take one more dose and still be under a threshold.
+   *
+   * Two different questions get answered here, because the obvious one has a stupid answer.
+   *
+   *   constraint 'bedtime'      : the level at the moment you get into bed
+   *   constraint 'sleep-window' : the highest level at any point between bedtime and wake
+   *
+   * A dose swallowed one minute before bed contributes almost nothing at bedtime, because it
+   * has not been absorbed yet, so the 'bedtime' constraint happily tells you to drink an
+   * espresso on the way to the bedroom. The peak over the sleep window is the constraint that
+   * matters for sleeping, and it is the one this project headlines. Both are returned so the
+   * difference is visible instead of hidden.
+   *
+   * Searched by scanning candidate times backwards from bedtime on a fine grid, which assumes
+   * nothing about monotonicity. The result carries `boundaryChecked`: the level one step later
+   * must exceed the threshold, otherwise the scan has not found a boundary and says so.
+   *
+   * Returns a discriminated result. `ok:false` carries a reason, so a caller cannot confuse
+   * "no time works" with "any time works", which a sentinel number would do.
+   */
+  function latestDoseTime(spec) {
+    var s = spec || {};
+    var doses = s.doses || [];
+    var thresholdMg = requireFinite('thresholdMg', s.thresholdMg);
+    var bedOffset = requireFinite('bedOffset', s.bedOffset);
+    var halfLifeHours = requirePositive('halfLifeHours', s.halfLifeHours);
+    var sleepHours = s.sleepHours === undefined ? 8 : requirePositive('sleepHours', s.sleepHours);
+    var earliest = s.earliestOffset === undefined ? 0 : requireFinite('earliestOffset', s.earliestOffset);
+    var stepMinutes = s.stepMinutes === undefined ? 1 : requirePositive('stepMinutes', s.stepMinutes);
+    var constraint = s.constraint === undefined ? 'sleep-window' : s.constraint;
+    var doseSide = s.doseSide === undefined ? 'high' : s.doseSide;
+    var newDose = { mgLow: 0, mgHigh: 0, hoursFromStart: 0 };
+    var mgLow = s.doseMgLow === undefined ? requireFinite('doseMg', s.doseMg) : s.doseMgLow;
+    var mgHigh = s.doseMgHigh === undefined ? (s.doseMg === undefined ? mgLow : s.doseMg) : s.doseMgHigh;
+    if (mgHigh < mgLow) throw new RangeError('doseMgHigh is below doseMgLow');
+    var opts = assign({}, s.pkOptions || {});
+    opts.doseSide = doseSide;
+
+    if (constraint !== 'bedtime' && constraint !== 'sleep-window') {
+      throw new RangeError('unknown constraint: ' + String(constraint));
+    }
+
+    // Sample times at which the constraint is evaluated.
+    var probe = [];
+    if (constraint === 'bedtime') {
+      probe.push(bedOffset);
+    } else {
+      var probeStep = 5 / 60;
+      for (var t = bedOffset; t <= bedOffset + sleepHours + 1e-9; t += probeStep) probe.push(t);
+    }
+
+    function worst(candidateOffset) {
+      var list = doses.slice();
+      if (candidateOffset !== null) {
+        list.push({ mgLow: mgLow, mgHigh: mgHigh, hoursFromStart: candidateOffset });
+      }
+      var m = -Infinity;
+      for (var i = 0; i < probe.length; i++) {
+        var v = totalAmount(list, probe[i], halfLifeHours, opts);
+        if (v > m) m = v;
+      }
+      return m;
+    }
+
+    var baseline = worst(null);
+    if (baseline > thresholdMg) {
+      return {
+        ok: false,
+        reason: 'the doses already listed put you over ' + thresholdMg + ' mg without any ' +
+          'further dose (peak ' + baseline.toFixed(2) + ' mg)',
+        baselineMg: baseline,
+        thresholdMg: thresholdMg,
+        constraint: constraint,
+        halfLifeHours: halfLifeHours
+      };
+    }
+
+    var step = stepMinutes / 60;
+    var atEarliest = worst(earliest);
+    if (atEarliest > thresholdMg) {
+      return {
+        ok: false,
+        reason: 'even taken at the earliest allowed time (' + earliest.toFixed(2) + ' h after ' +
+          'the window start) this dose peaks at ' + atEarliest.toFixed(2) + ' mg, above ' +
+          thresholdMg + ' mg',
+        baselineMg: baseline,
+        earliestPeakMg: atEarliest,
+        thresholdMg: thresholdMg,
+        constraint: constraint,
+        halfLifeHours: halfLifeHours
+      };
+    }
+
+    var found = null;
+    for (var c = bedOffset; c >= earliest - 1e-9; c -= step) {
+      if (worst(c) <= thresholdMg) { found = c; break; }
+    }
+    if (found === null) {
+      return {
+        ok: false,
+        reason: 'the scan found no dose time between ' + earliest.toFixed(2) + ' h and bedtime ' +
+          'that stays at or under ' + thresholdMg + ' mg, yet the earliest time was under it. ' +
+          'This is a contradiction and indicates a bug rather than a physiological result.',
+        baselineMg: baseline,
+        thresholdMg: thresholdMg,
+        constraint: constraint,
+        halfLifeHours: halfLifeHours
+      };
+    }
+
+    var later = found + step;
+    var boundaryChecked = later > bedOffset ? 'at-bedtime' : (worst(later) > thresholdMg);
+    return {
+      ok: true,
+      hoursFromStart: found,
+      peakMg: worst(found),
+      baselineMg: baseline,
+      thresholdMg: thresholdMg,
+      constraint: constraint,
+      halfLifeHours: halfLifeHours,
+      stepMinutes: stepMinutes,
+      boundaryChecked: boundaryChecked
+    };
+  }
+
+  /**
+   * The latest dose time across a half-life range, as an interval of times.
+   *
+   * A slow metaboliser has to stop earlier than a fast one, so the answer is a window of
+   * clock times and its conservative end is the one to act on. Reporting the midpoint alone
+   * would be the same lie as reporting a single milligram figure.
+   */
+  function latestDoseTimeBand(spec) {
+    var s = spec || {};
+    var lo = requirePositive('halfLifeLow', s.halfLifeLow);
+    var hi = requirePositive('halfLifeHigh', s.halfLifeHigh);
+    if (hi < lo) throw new RangeError('halfLifeHigh is below halfLifeLow');
+    var slow = latestDoseTime(assign({}, s, { halfLifeHours: hi }));
+    var fast = latestDoseTime(assign({}, s, { halfLifeHours: lo }));
+    return {
+      // `conservative` assumes you clear caffeine slowly, so it is the earlier time.
+      conservative: slow,
+      optimistic: fast,
+      ok: slow.ok && fast.ok,
+      halfLifeLow: lo,
+      halfLifeHigh: hi
+    };
+  }
+
+  /** Interpolate a curve produced on `grid` at an arbitrary hour offset. */
+  function interpolate(grid, values, hours) {
+    if (grid.length !== values.length) throw new RangeError('grid and values length mismatch');
+    if (grid.length === 0) throw new RangeError('empty grid');
+    if (hours <= grid[0]) return values[0];
+    var last = grid.length - 1;
+    if (hours >= grid[last]) return values[last];
+    for (var i = 1; i <= last; i++) {
+      if (grid[i] >= hours) {
+        var span = grid[i] - grid[i - 1];
+        var w = span === 0 ? 0 : (hours - grid[i - 1]) / span;
+        return values[i - 1] + w * (values[i] - values[i - 1]);
+      }
+    }
+    return values[last];
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scenario assembly
+  // ---------------------------------------------------------------------------
+
+  function normaliseHour(h) {
+    return ((h % 24) + 24) % 24;
+  }
+
+  /**
+   * Hours from the window origin for a clock hour. The window starts at wake time, so a
+   * clock hour earlier than the start belongs to the following night, not the previous day.
+   */
+  function hoursFromStart(clockHour, startHour) {
+    var d = normaliseHour(clockHour) - normaliseHour(startHour);
+    return d < 0 ? d + 24 : d;
+  }
+
+  /**
+   * Everything the page draws, from one scenario object.
+   *
+   * scenario = {
+   *   wakeHour, bedHour, halfLifeLow, halfLifeHigh, tmaxHours, mode,
+   *   doses: [{ label, mg, clockHour }]
+   * }
+   */
+  function buildScenario(scenario) {
+    var s = scenario || {};
+    var wakeHour = normaliseHour(s.wakeHour === undefined ? 7 : requireFinite('wakeHour', s.wakeHour));
+    var bedHour = normaliseHour(s.bedHour === undefined ? 23 : requireFinite('bedHour', s.bedHour));
+    var halfLifeLow = s.halfLifeLow === undefined ? HALF_LIFE.defaultLow : s.halfLifeLow;
+    var halfLifeHigh = s.halfLifeHigh === undefined ? HALF_LIFE.defaultHigh : s.halfLifeHigh;
+    var mode = s.mode || 'absorption';
+    var tmaxHours = s.tmaxHours === undefined ? TMAX.defaultHours : s.tmaxHours;
+    var stepHours = s.stepHours === undefined ? 5 / 60 : s.stepHours;
+    var startHour = wakeHour;
+
+    var doses = (s.doses || []).map(function (d, i) {
+      var lo = d.mgLow === undefined ? d.mg : d.mgLow;
+      var hi = d.mgHigh === undefined ? d.mg : d.mgHigh;
+      requireFinite('doses[' + i + '].mgLow', lo);
+      requireFinite('doses[' + i + '].mgHigh', hi);
+      if (lo < 0) throw new RangeError('doses[' + i + '] mg must not be negative');
+      if (hi < lo) throw new RangeError('doses[' + i + '] mgHigh is below mgLow');
+      return {
+        label: d.label || 'dose ' + (i + 1),
+        mg: 0.5 * (lo + hi),
+        mgLow: lo,
+        mgHigh: hi,
+        exactDose: lo === hi,
+        clockHour: normaliseHour(requireFinite('doses[' + i + '].clockHour', d.clockHour)),
+        hoursFromStart: hoursFromStart(d.clockHour, startHour)
+      };
+    });
+
+    var pkOptions = { mode: mode, tmaxHours: tmaxHours };
+    var grid = timeGrid(24, stepHours);
+    var band = caffeineBand(doses, grid, halfLifeLow, halfLifeHigh, pkOptions);
+    var populationBand = caffeineBand(
+      doses, grid, HALF_LIFE.populationLow, HALF_LIFE.populationHigh, pkOptions);
+    var sleep = processSCurve({
+      bedHour: bedHour, wakeHour: wakeHour, startHour: startHour, hoursSpan: 24, stepHours: stepHours
+    });
+    var circadian = processCCurve(startHour, grid, wakeHour);
+
+    // Felt sleep pressure, as a band. Two independent uncertainties widen it: how fast you
+    // clear caffeine (band.low to band.high) and how strongly a given body content masks
+    // process S (MASKING.emax/ec50 low to high). The high end of felt pressure pairs the
+    // lowest caffeine with the weakest masking, and the low end pairs the highest caffeine
+    // with the strongest masking, because masking is increasing in both.
+    var weakMask = { emax: MASKING.emaxLow, ec50Mg: MASKING.ec50High };
+    var strongMask = { emax: MASKING.emaxHigh, ec50Mg: MASKING.ec50Low };
+    var feltLow = [], feltHigh = [], feltMid = [], maskedMid = [], awake = [];
+    for (var k = 0; k < grid.length; k++) {
+      var trueS = sleep.values[k];
+      awake.push(!isAsleep(startHour + grid[k], bedHour, wakeHour));
+      feltLow.push(feltSleepPressure(trueS, band.high[k], strongMask).felt);
+      feltHigh.push(feltSleepPressure(trueS, band.low[k], weakMask).felt);
+      var m = feltSleepPressure(trueS, band.mid[k], null);
+      feltMid.push(m.felt);
+      maskedMid.push(m.maskedFraction);
+    }
+
+    var bedOffset = hoursFromStart(bedHour, startHour);
+    var atBedtime = caffeineBandAt(doses, bedOffset, halfLifeLow, halfLifeHigh, pkOptions);
+    var atBedtimePopulation = caffeineBandAt(
+      doses, bedOffset, HALF_LIFE.populationLow, HALF_LIFE.populationHigh, pkOptions);
+    var totalIntakeLow = doses.reduce(function (a, d) { return a + d.mgLow; }, 0);
+    var totalIntakeHigh = doses.reduce(function (a, d) { return a + d.mgHigh; }, 0);
+
+    var peak = { high: 0, hours: 0 };
+    for (var i = 0; i < grid.length; i++) {
+      if (band.high[i] > peak.high) peak = { high: band.high[i], hours: grid[i] };
+    }
+
+    var sAtBedtime = interpolate(sleep.grid, sleep.values, bedOffset);
+
+    return {
+      startHour: startHour,
+      wakeHour: wakeHour,
+      bedHour: bedHour,
+      bedOffset: bedOffset,
+      mode: mode,
+      tmaxHours: tmaxHours,
+      halfLifeLow: halfLifeLow,
+      halfLifeHigh: halfLifeHigh,
+      doses: doses,
+      totalIntakeMgLow: totalIntakeLow,
+      totalIntakeMgHigh: totalIntakeHigh,
+      grid: grid,
+      band: band,
+      populationBand: populationBand,
+      processS: sleep,
+      processC: circadian,
+      felt: { low: feltLow, high: feltHigh, mid: feltMid, maskedFractionMid: maskedMid },
+      awake: awake,
+      crash: crashMetrics(grid, feltMid, sleep.values, { awake: awake }),
+      atBedtime: atBedtime,
+      atBedtimePopulation: atBedtimePopulation,
+      sAtBedtime: sAtBedtime,
+      feltAtBedtime: {
+        low: interpolate(grid, feltLow, bedOffset),
+        high: interpolate(grid, feltHigh, bedOffset),
+        mid: interpolate(grid, feltMid, bedOffset)
+      },
+      sAtWake: sleep.values[0],
+      peak: peak,
+      pkOptions: pkOptions
+    };
+  }
+
+  function formatHour(h) {
+    var x = normaliseHour(h);
+    var hh = Math.floor(x + 1e-9);
+    var mm = Math.round((x - hh) * 60);
+    if (mm === 60) { mm = 0; hh = (hh + 1) % 24; }
+    return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+  }
+
+  /** Every cite key used by any displayed datum, for the drift test and the page footer. */
+  function citedKeys() {
+    var keys = {};
+    var add = function (list) { (list || []).forEach(function (k) { keys[k] = true; }); };
+    add(HALF_LIFE.cite);
+    add(TMAX.cite);
+    add(VD.cite);
+    add(PROCESS_S.cite);
+    add(PROCESS_C.cite);
+    add(MASKING.cite);
+    add(CYP1A2_SHARE.cite);
+    HALF_LIFE_MODIFIERS.forEach(function (m) { add(m.cite); });
+    DRINKS.forEach(function (d) { add(d.cite); add(d.wideCite); });
+    FINDINGS.forEach(function (f) { add(f.cite); });
+    return Object.keys(keys).sort();
+  }
+
+  /** Drink table lookup. Returns null when the id is unknown, never a silent default. */
+  function drinkById(id) {
+    for (var i = 0; i < DRINKS.length; i++) if (DRINKS[i].id === id) return DRINKS[i];
+    return null;
+  }
+
+  return {
+    CITATIONS: CITATIONS,
+    HALF_LIFE: HALF_LIFE,
+    HALF_LIFE_MODIFIERS: HALF_LIFE_MODIFIERS,
+    TMAX: TMAX,
+    VD: VD,
+    MASKING: MASKING,
+    CYP1A2_SHARE: CYP1A2_SHARE,
+    PROCESS_S: PROCESS_S,
+    PROCESS_C: PROCESS_C,
+    DRINKS: DRINKS,
+    FINDINGS: FINDINGS,
+    drinkById: drinkById,
+    assign: assign,
+    eliminationRate: eliminationRate,
+    decayFraction: decayFraction,
+    solveAbsorptionRate: solveAbsorptionRate,
+    absorptionRate: absorptionRate,
+    clearCaches: clearCaches,
+    kaCacheHits: function () { return kaCacheHits; },
+    amountFromDose: amountFromDose,
+    aucFromDose: aucFromDose,
+    aucTotal: aucTotal,
+    massBalance: massBalance,
+    plasmaConcentration: plasmaConcentration,
+    doseMgOf: doseMgOf,
+    totalAmount: totalAmount,
+    maskedFraction: maskedFraction,
+    feltSleepPressure: feltSleepPressure,
+    crashMetrics: crashMetrics,
+    latestDoseTime: latestDoseTime,
+    latestDoseTimeBand: latestDoseTimeBand,
+    timeGrid: timeGrid,
+    caffeineBand: caffeineBand,
+    caffeineBandAt: caffeineBandAt,
+    processSWake: processSWake,
+    processSSleep: processSSleep,
+    processSCurve: processSCurve,
+    processC: processC,
+    processCCurve: processCCurve,
+    isAsleep: isAsleep,
+    interpolate: interpolate,
+    hoursFromStart: hoursFromStart,
+    normaliseHour: normaliseHour,
+    buildScenario: buildScenario,
+    formatHour: formatHour,
+    citedKeys: citedKeys
+  };
+});
+
+</script>
+<script>
+/**
+ * caffeine-clock chart geometry.
+ *
+ * Pure functions from a scenario to SVG path strings and tick positions. No DOM, no globals,
+ * loadable in Node so the drawing maths can be tested without a browser. src/page.js does
+ * nothing but turn this output into elements and attach event handlers.
+ *
+ * Two rules are enforced here rather than left to the page:
+ *
+ *   1. THREE STACKED PANELS, ONE SHARED TIME AXIS, NEVER A SECOND Y AXIS. Milligrams of
+ *      caffeine, process S in arbitrary units and process C in arbitrary units are three
+ *      incommensurable quantities. Drawing two of them against opposing y axes lets the
+ *      author choose the visual relationship between them by picking scales, which is a way
+ *      of asserting a correlation without measuring one. Small multiples on a shared x axis
+ *      say only what the data says.
+ *
+ *   2. EVERY SERIES CARRIES A NON-COLOUR ENCODING. Each band gets an SVG hatch pattern at its
+ *      own angle, each line a distinct dash pattern, each marker its own shape, and every
+ *      series a text label placed next to it. The page stays readable in greyscale and for a
+ *      reader who cannot separate the hues.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.CaffeineChart = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var DEFAULT_LAYOUT = {
+    width: 960,
+    marginLeft: 66,
+    marginRight: 132,
+    marginTop: 30,
+    panelGap: 52,
+    panelHeights: [246, 176, 104],
+    marginBottom: 44
+  };
+
+  function requireFiniteArray(name, arr) {
+    if (!Array.isArray(arr)) throw new TypeError(name + ' must be an array');
+    for (var i = 0; i < arr.length; i++) {
+      if (typeof arr[i] !== 'number' || !isFinite(arr[i])) {
+        throw new RangeError(name + '[' + i + '] is not a finite number: ' + arr[i]);
+      }
+    }
+    return arr;
+  }
+
+  /**
+   * Round tick steps in the 1 / 2 / 5 / 10 family covering [min, max].
+   * Always returns at least two ticks, so an axis is never drawn bare.
+   */
+  function niceTicks(min, max, target) {
+    if (!(max > min)) max = min + 1;
+    var n = target || 5;
+    var raw = (max - min) / n;
+    var mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+    var norm = raw / mag;
+    var step = (norm >= 5 ? 10 : norm >= 2 ? 5 : norm >= 1 ? 2 : 1) * mag;
+    var first = Math.ceil(min / step) * step;
+    var ticks = [];
+    for (var v = first; v <= max + step * 1e-9; v += step) {
+      ticks.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+    }
+    if (ticks.length < 2) ticks = [min, max];
+    return ticks;
+  }
+
+  function scale(d0, d1, r0, r1) {
+    var span = d1 - d0;
+    return function (v) { return span === 0 ? r0 : r0 + (v - d0) * (r1 - r0) / span; };
+  }
+
+  function num(x) {
+    // 2 decimal places is under a tenth of a pixel and keeps the generated file small.
+    return (Math.round(x * 100) / 100).toString();
+  }
+
+  /** Polyline through (grid[i], values[i]). */
+  function linePath(grid, values, sx, sy) {
+    if (grid.length !== values.length) throw new RangeError('linePath: length mismatch');
+    requireFiniteArray('values', values);
+    var d = '';
+    for (var i = 0; i < grid.length; i++) {
+      d += (i === 0 ? 'M' : 'L') + num(sx(grid[i])) + ' ' + num(sy(values[i]));
+    }
+    return d;
+  }
+
+  /** Closed polygon between a low and a high series: the uncertainty band itself. */
+  function bandPath(grid, low, high, sx, sy) {
+    if (grid.length !== low.length || grid.length !== high.length) {
+      throw new RangeError('bandPath: length mismatch');
+    }
+    requireFiniteArray('low', low);
+    requireFiniteArray('high', high);
+    for (var k = 0; k < low.length; k++) {
+      if (low[k] > high[k] + 1e-9) {
+        throw new RangeError('bandPath: the band is inverted at index ' + k +
+          ' (low ' + low[k] + ' above high ' + high[k] + '), which would draw a lie');
+      }
+    }
+    var d = '';
+    for (var i = 0; i < grid.length; i++) {
+      d += (i === 0 ? 'M' : 'L') + num(sx(grid[i])) + ' ' + num(sy(high[i]));
+    }
+    for (var j = grid.length - 1; j >= 0; j--) {
+      d += 'L' + num(sx(grid[j])) + ' ' + num(sy(low[j]));
+    }
+    return d + 'Z';
+  }
+
+  function hoursToClock(startHour, hoursFromStart) {
+    var h = ((startHour + hoursFromStart) % 24 + 24) % 24;
+    var hh = Math.floor(h + 1e-9);
+    var mm = Math.round((h - hh) * 60);
+    if (mm === 60) { mm = 0; hh = (hh + 1) % 24; }
+    return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+  }
+
+  /**
+   * Everything the page draws, as numbers and path strings.
+   *
+   * opts: { thresholdMg, layout, showPopulationBand }
+   */
+  function geometry(scenario, opts) {
+    if (!scenario || !scenario.grid) throw new TypeError('geometry needs a built scenario');
+    var o = opts || {};
+    var L = {};
+    var key;
+    for (key in DEFAULT_LAYOUT) if (Object.prototype.hasOwnProperty.call(DEFAULT_LAYOUT, key)) {
+      L[key] = DEFAULT_LAYOUT[key];
+    }
+    if (o.layout) for (key in o.layout) if (Object.prototype.hasOwnProperty.call(o.layout, key)) {
+      L[key] = o.layout[key];
+    }
+
+    var showPop = o.showPopulationBand !== false;
+    var grid = scenario.grid;
+    var span = grid[grid.length - 1];
+    var plotLeft = L.marginLeft;
+    var plotRight = L.width - L.marginRight;
+    var sx = scale(0, span, plotLeft, plotRight);
+
+    var tops = [];
+    var y = L.marginTop;
+    for (var p = 0; p < L.panelHeights.length; p++) {
+      tops.push(y);
+      y += L.panelHeights[p] + L.panelGap;
+    }
+    var height = y - L.panelGap + L.marginBottom;
+
+    // Shared x axis, one tick every two hours of the 24 hour window.
+    var xTicks = [];
+    for (var t = 0; t <= span + 1e-9; t += 2) {
+      xTicks.push({ hours: t, x: sx(t), label: hoursToClock(scenario.startHour, t) });
+    }
+
+    // Sleep window, drawn on every panel so the shared axis is legible.
+    var sleepSpans = [];
+    var inSleep = false, spanStart = 0;
+    for (var g = 0; g < grid.length; g++) {
+      var asleep = scenario.awake ? !scenario.awake[g] : false;
+      if (asleep && !inSleep) { inSleep = true; spanStart = grid[g]; }
+      if (!asleep && inSleep) { inSleep = false; sleepSpans.push([spanStart, grid[g]]); }
+    }
+    if (inSleep) sleepSpans.push([spanStart, grid[grid.length - 1]]);
+
+    // ---- panel 1: caffeine in mg ----
+    var caffeineMax = 0;
+    var hiSeries = showPop ? scenario.populationBand.high : scenario.band.high;
+    for (var i = 0; i < hiSeries.length; i++) if (hiSeries[i] > caffeineMax) caffeineMax = hiSeries[i];
+    if (o.thresholdMg !== undefined && o.thresholdMg > caffeineMax) caffeineMax = o.thresholdMg;
+    if (caffeineMax <= 0) caffeineMax = 10;
+    var mgTicks = niceTicks(0, caffeineMax * 1.08, 5);
+    var mgTop = Math.max(mgTicks[mgTicks.length - 1], caffeineMax * 1.02);
+    var syMg = scale(0, mgTop, tops[0] + L.panelHeights[0], tops[0]);
+
+    var panel1 = {
+      id: 'caffeine',
+      title: 'Caffeine in the body',
+      unit: 'mg',
+      top: tops[0],
+      bottom: tops[0] + L.panelHeights[0],
+      yTicks: mgTicks.map(function (v) { return { v: v, y: syMg(v), label: String(v) }; }),
+      band: bandPath(grid, scenario.band.low, scenario.band.high, sx, syMg),
+      populationBand: showPop
+        ? bandPath(grid, scenario.populationBand.low, scenario.populationBand.high, sx, syMg)
+        : null,
+      midLine: linePath(grid, scenario.band.mid, sx, syMg),
+      thresholdY: o.thresholdMg === undefined ? null : syMg(o.thresholdMg),
+      doses: scenario.doses.map(function (d) {
+        return {
+          x: sx(d.hoursFromStart),
+          label: d.mgLow === d.mgHigh
+            ? d.mgLow + ' mg'
+            : d.mgLow + ' to ' + d.mgHigh + ' mg',
+          clock: hoursToClock(0, d.clockHour)
+        };
+      })
+    };
+
+    // ---- panel 2: process S, true and felt ----
+    var syS = scale(0, 1, tops[1] + L.panelHeights[1], tops[1]);
+    var panel2 = {
+      id: 'process-s',
+      title: 'Process S, homeostatic sleep pressure',
+      unit: 'arbitrary units, 0 to 1',
+      top: tops[1],
+      bottom: tops[1] + L.panelHeights[1],
+      yTicks: [0, 0.25, 0.5, 0.75, 1].map(function (v) {
+        return { v: v, y: syS(v), label: v.toFixed(2) };
+      }),
+      trueLine: linePath(grid, scenario.processS.values, sx, syS),
+      feltBand: bandPath(grid, scenario.felt.low, scenario.felt.high, sx, syS),
+      feltMidLine: linePath(grid, scenario.felt.mid, sx, syS),
+      // The hidden debt is the gap between the true curve and the top of the felt band.
+      debtBand: bandPath(grid, scenario.felt.high, scenario.processS.values, sx, syS)
+    };
+
+    // ---- panel 3: process C ----
+    var syC = scale(-1, 1, tops[2] + L.panelHeights[2], tops[2]);
+    var panel3 = {
+      id: 'process-c',
+      title: 'Process C, circadian wake-promoting signal',
+      unit: 'arbitrary units, first harmonic only',
+      top: tops[2],
+      bottom: tops[2] + L.panelHeights[2],
+      yTicks: [-1, 0, 1].map(function (v) {
+        return { v: v, y: syC(v), label: v === 0 ? '0' : (v > 0 ? '+1' : '-1') };
+      }),
+      line: linePath(grid, scenario.processC, sx, syC),
+      zeroY: syC(0)
+    };
+
+    var bedX = sx(scenario.bedOffset);
+
+    return {
+      width: L.width,
+      height: height,
+      plotLeft: plotLeft,
+      plotRight: plotRight,
+      spanHours: span,
+      xTicks: xTicks,
+      sleepRects: sleepSpans.map(function (s) {
+        return { x: sx(s[0]), w: Math.max(1, sx(s[1]) - sx(s[0])) };
+      }),
+      bedX: bedX,
+      bedLabel: hoursToClock(0, scenario.bedHour),
+      panels: [panel1, panel2, panel3],
+      // Pixel-to-time inverse, for the hover readout.
+      xToHours: function (px) {
+        var f = (px - plotLeft) / (plotRight - plotLeft);
+        return Math.max(0, Math.min(span, f * span));
+      }
+    };
+  }
+
+  return {
+    DEFAULT_LAYOUT: DEFAULT_LAYOUT,
+    niceTicks: niceTicks,
+    scale: scale,
+    linePath: linePath,
+    bandPath: bandPath,
+    hoursToClock: hoursToClock,
+    geometry: geometry
+  };
+});
+
+</script>
+<script>
+/**
+ * caffeine-clock page behaviour.
+ *
+ * Turns CaffeineChart.geometry output into SVG markup and wires the controls. All arithmetic
+ * lives in model.js, all drawing geometry in chart.js, so this file holds no equations.
+ *
+ * Failure handling: window.onerror sets data-render="error: ..." on the root element and shows
+ * a red banner. A successful render sets data-render="ok". Those two states are distinct and
+ * observable from outside, which is what scripts/verify.sh checks with a real headless browser.
+ * A page that throws on every frame while looking plausible is a documented way to ship a
+ * broken chart, so "it rendered" is an assertion here rather than an assumption.
+ */
+(function () {
+  'use strict';
+
+  var M = window.CaffeineModel;
+  var C = window.CaffeineChart;
+  var root = document.documentElement;
+
+  function reportError(where, err) {
+    var msg = where + ': ' + (err && err.message ? err.message : String(err));
+    root.setAttribute('data-render', 'error: ' + msg);
+    var box = document.getElementById('render-error');
+    if (box) {
+      box.textContent = 'This page failed to render and is showing nothing rather than ' +
+        'something wrong.\n\n' + msg + (err && err.stack ? '\n\n' + err.stack : '');
+    }
+    if (window.console) window.console.error(msg, err);
+  }
+
+  window.addEventListener('error', function (e) {
+    reportError('uncaught', e.error || e.message);
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    reportError('unhandled rejection', e.reason);
+  });
+
+  // ---------------------------------------------------------------------------
+  // State
+  // ---------------------------------------------------------------------------
+
+  var state = {
+    wakeHour: 7,
+    bedHour: 23,
+    sleepHours: 8,
+    thresholdMg: 50,
+    halfLifeLow: M.HALF_LIFE.defaultLow,
+    halfLifeHigh: M.HALF_LIFE.defaultHigh,
+    tmaxHours: M.TMAX.defaultHours,
+    mode: 'absorption',
+    massKg: 70,
+    latestDoseMg: 100,
+    showPopulationBand: true,
+    doses: [
+      { kind: 'drink', drinkId: 'brewed-coffee', clockHour: 7.5 },
+      { kind: 'drink', drinkId: 'espresso', clockHour: 13 }
+    ]
+  };
+
+  var cursorHours = null;
+  var renderCount = 0;
+
+  // ---------------------------------------------------------------------------
+  // Small helpers
+  // ---------------------------------------------------------------------------
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function el(id) {
+    var node = document.getElementById(id);
+    if (!node) throw new Error('missing element #' + id);
+    return node;
+  }
+
+  function clockToHour(v) {
+    var m = /^([0-9]{1,2}):([0-9]{2})$/.exec(String(v));
+    if (!m) throw new Error('not a clock time: ' + v);
+    return parseInt(m[1], 10) + parseInt(m[2], 10) / 60;
+  }
+
+  function hourToClock(h) {
+    return M.formatHour(h);
+  }
+
+  function mg(x) { return x.toFixed(x < 10 ? 1 : 0) + ' mg'; }
+
+  function interval(lo, hi, unit) {
+    var u = unit === undefined ? ' mg' : unit;
+    var dp = hi < 10 ? 1 : 0;
+    return lo.toFixed(dp) + ' to ' + hi.toFixed(dp) + u;
+  }
+
+  /** A dose entry in state to the shape buildScenario wants. */
+  function resolveDose(d) {
+    if (d.kind === 'drink') {
+      var drink = M.drinkById(d.drinkId);
+      if (!drink) throw new Error('unknown drink id in state: ' + d.drinkId);
+      return {
+        label: drink.label, mgLow: drink.lowMg, mgHigh: drink.highMg, clockHour: d.clockHour
+      };
+    }
+    if (d.kind === 'exact') {
+      return { label: d.mg + ' mg', mgLow: d.mg, mgHigh: d.mg, clockHour: d.clockHour };
+    }
+    throw new Error('unknown dose kind: ' + d.kind);
+  }
+
+  // ---------------------------------------------------------------------------
+  // SVG assembly
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Hatch and cross-hatch pattern defs. Each band gets its own angle, so the chart still
+   * separates its regions in greyscale or for a reader who cannot separate the hues.
+   * `prefix` keeps ids unique between the chart and the legend swatches, because a pattern
+   * cannot be referenced across separate svg elements.
+   */
+  function hatchDefs(prefix) {
+    return '' +
+      '<defs>' +
+      '<pattern id="' + prefix + '-hatch-caffeine" width="7" height="7" ' +
+        'patternTransform="rotate(45)" patternUnits="userSpaceOnUse">' +
+        '<line x1="0" y1="0" x2="0" y2="7" stroke="var(--caffeine)" stroke-width="2.2"/>' +
+      '</pattern>' +
+      '<pattern id="' + prefix + '-hatch-felt" width="7" height="7" ' +
+        'patternTransform="rotate(-45)" patternUnits="userSpaceOnUse">' +
+        '<line x1="0" y1="0" x2="0" y2="7" stroke="var(--felt)" stroke-width="2"/>' +
+      '</pattern>' +
+      '<pattern id="' + prefix + '-hatch-debt" width="4" height="4" ' +
+        'patternUnits="userSpaceOnUse">' +
+        '<circle cx="1.4" cy="1.4" r="1.3" fill="var(--debt)"/>' +
+      '</pattern>' +
+      '<pattern id="' + prefix + '-hatch-sleep" width="8" height="8" ' +
+        'patternTransform="rotate(90)" patternUnits="userSpaceOnUse">' +
+        '<rect width="8" height="8" fill="var(--sleep)"/>' +
+        '<line x1="0" y1="0" x2="0" y2="8" stroke="var(--rule)" stroke-width="1"/>' +
+      '</pattern>' +
+      '</defs>';
+  }
+
+  function svgLine(x1, y1, x2, y2, cls) {
+    return '<line class="' + cls + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 +
+      '" y2="' + y2 + '"/>';
+  }
+
+  function svgText(x, y, cls, text, anchor) {
+    return '<text class="' + cls + '" x="' + x + '" y="' + y + '"' +
+      (anchor ? ' text-anchor="' + anchor + '"' : '') + '>' + esc(text) + '</text>';
+  }
+
+  function buildSvg(geo, scenario) {
+    var s = '';
+    s += hatchDefs('chart');
+
+    // Sleep window behind everything, on all three panels.
+    geo.panels.forEach(function (p) {
+      geo.sleepRects.forEach(function (r) {
+        s += '<rect class="sleep-rect" x="' + r.x + '" y="' + p.top + '" width="' + r.w +
+          '" height="' + (p.bottom - p.top) + '" fill="url(#chart-hatch-sleep)"/>';
+      });
+    });
+    if (geo.sleepRects.length) {
+      s += svgText(geo.sleepRects[0].x + 5, geo.panels[0].top + 14, 'sleep-label', 'asleep');
+    }
+
+    geo.panels.forEach(function (p) {
+      // Titles.
+      s += svgText(geo.plotLeft, p.top - 14, 'panel-title', p.title);
+      s += svgText(geo.plotRight, p.top - 14, 'panel-unit', p.unit, 'end');
+
+      // Horizontal gridlines and y ticks.
+      p.yTicks.forEach(function (t) {
+        s += svgLine(geo.plotLeft, t.y, geo.plotRight, t.y, 'grid-line');
+        s += svgText(geo.plotLeft - 8, t.y + 4, 'tick-label', t.label, 'end');
+      });
+
+      // Vertical gridlines from the shared time axis.
+      geo.xTicks.forEach(function (t) {
+        s += svgLine(t.x, p.top, t.x, p.bottom, 'grid-line');
+      });
+
+      // Bedtime marker on every panel.
+      s += svgLine(geo.bedX, p.top, geo.bedX, p.bottom, 'bed-line');
+
+      s += svgLine(geo.plotLeft, p.bottom, geo.plotRight, p.bottom, 'axis-line');
+      s += svgLine(geo.plotLeft, p.top, geo.plotLeft, p.bottom, 'axis-line');
+    });
+
+    var p1 = geo.panels[0];
+    if (p1.populationBand) {
+      s += '<path class="pop-fill" d="' + p1.populationBand + '"/>';
+      s += svgText(geo.plotRight + 6, p1.top + 12, 'series-label', 'population band');
+    }
+    s += '<path class="band-fill" d="' + p1.band + '" fill="url(#chart-hatch-caffeine)"/>';
+    s += '<path class="mid-line" d="' + p1.midLine + '"/>';
+    if (p1.thresholdY !== null) {
+      s += svgLine(geo.plotLeft, p1.thresholdY, geo.plotRight, p1.thresholdY, 'threshold-line');
+      s += svgText(geo.plotRight + 6, p1.thresholdY + 4, 'series-label',
+        'threshold ' + state.thresholdMg + ' mg');
+    }
+    s += svgText(geo.plotRight + 6, p1.top + 30, 'series-label',
+      'band ' + state.halfLifeLow + ' to ' + state.halfLifeHigh + ' h');
+    p1.doses.forEach(function (d) {
+      s += '<polygon class="dose-mark" points="' +
+        (d.x - 5) + ',' + (p1.bottom + 10) + ' ' +
+        (d.x + 5) + ',' + (p1.bottom + 10) + ' ' +
+        d.x + ',' + (p1.bottom + 2) + '"/>';
+    });
+
+    var p2 = geo.panels[1];
+    s += '<path class="debt-fill" d="' + p2.debtBand + '" fill="url(#chart-hatch-debt)"/>';
+    s += '<path class="felt-fill" d="' + p2.feltBand + '" fill="url(#chart-hatch-felt)"/>';
+    s += '<path class="felt-line" d="' + p2.feltMidLine + '"/>';
+    s += '<path class="true-line" d="' + p2.trueLine + '"/>';
+    s += svgText(geo.plotRight + 6, p2.top + 12, 'series-label', 'true process S');
+    s += svgText(geo.plotRight + 6, p2.top + 28, 'series-label', 'hidden, at least');
+    s += svgText(geo.plotRight + 6, p2.top + 44, 'series-label', 'what you feel');
+
+    var p3 = geo.panels[2];
+    s += svgLine(geo.plotLeft, p3.zeroY, geo.plotRight, p3.zeroY, 'axis-line');
+    s += '<path class="c-line" d="' + p3.line + '"/>';
+    s += svgText(geo.plotRight + 6, p3.top + 12, 'series-label', 'process C');
+
+    // Shared time axis at the bottom.
+    var axisY = geo.panels[geo.panels.length - 1].bottom;
+    geo.xTicks.forEach(function (t) {
+      s += svgLine(t.x, axisY, t.x, axisY + 5, 'tick-line');
+      s += svgText(t.x, axisY + 18, 'tick-label', t.label, 'middle');
+    });
+    s += svgText((geo.plotLeft + geo.plotRight) / 2, axisY + 34, 'tick-label',
+      'clock time, one shared axis for all three panels', 'middle');
+    s += '<polygon class="bed-mark" points="' +
+      (geo.bedX - 5) + ',' + (axisY + 8) + ' ' + (geo.bedX + 5) + ',' + (axisY + 8) + ' ' +
+      geo.bedX + ',' + axisY + '"/>';
+
+    // Hover cursor.
+    if (cursorHours !== null) {
+      var cx = geo.plotLeft + (cursorHours / geo.spanHours) * (geo.plotRight - geo.plotLeft);
+      s += svgLine(cx, geo.panels[0].top, cx, axisY, 'cursor-line');
+    }
+    return s;
+  }
+
+  function swatch(kind) {
+    var defs = hatchDefs('sw' + kind.replace(/[^a-z]/g, ''));
+    var inner;
+    if (kind === 'caffeine-band') {
+      inner = '<rect x="0.5" y="1.5" width="27" height="11" ' +
+        'fill="url(#swcaffeineband-hatch-caffeine)" stroke="var(--caffeine)"/>';
+    } else if (kind === 'population') {
+      inner = '<rect x="0.5" y="1.5" width="27" height="11" fill="none" ' +
+        'stroke="var(--population)" stroke-dasharray="2 3"/>';
+    } else if (kind === 'mid') {
+      inner = '<line x1="0" y1="7" x2="28" y2="7" stroke="var(--caffeine)" ' +
+        'stroke-width="1.6" stroke-dasharray="7 4"/>';
+    } else if (kind === 'threshold') {
+      inner = '<line x1="0" y1="7" x2="28" y2="7" stroke="var(--threshold)" ' +
+        'stroke-width="1.5" stroke-dasharray="1 4"/>';
+    } else if (kind === 'true') {
+      inner = '<line x1="0" y1="7" x2="28" y2="7" stroke="var(--true-s)" stroke-width="2.2"/>';
+    } else if (kind === 'felt') {
+      inner = '<rect x="0.5" y="1.5" width="27" height="11" ' +
+        'fill="url(#swfelt-hatch-felt)" stroke="var(--felt)"/>';
+    } else if (kind === 'debt') {
+      inner = '<rect x="0.5" y="1.5" width="27" height="11" ' +
+        'fill="url(#swdebt-hatch-debt)" stroke="var(--rule)"/>';
+    } else if (kind === 'circadian') {
+      inner = '<line x1="0" y1="7" x2="28" y2="7" stroke="var(--circadian)" ' +
+        'stroke-width="2" stroke-dasharray="9 3 2 3"/>';
+    } else if (kind === 'sleep') {
+      inner = '<rect x="0.5" y="1.5" width="27" height="11" ' +
+        'fill="url(#swsleep-hatch-sleep)" stroke="var(--rule)"/>';
+    } else if (kind === 'dose') {
+      inner = '<polygon points="9,12 19,12 14,3" fill="var(--caffeine)"/>';
+    } else {
+      throw new Error('unknown swatch kind: ' + kind);
+    }
+    return '<svg width="28" height="14" viewBox="0 0 28 14" aria-hidden="true">' +
+      defs + inner + '</svg>';
+  }
+
+  var LEGEND = [
+    ['caffeine-band', 'caffeine, half-life band (diagonal hatch)'],
+    ['mid', 'midpoint half-life, drawn as a reference only'],
+    ['population', 'wider population band, 2 to 10 h (dotted outline)'],
+    ['threshold', 'your chosen threshold (fine dots)'],
+    ['dose', 'a dose (triangle under the caffeine panel)'],
+    ['true', 'true process S (thick solid)'],
+    ['felt', 'what process S feels like (opposite hatch)'],
+    ['debt', 'sleep pressure hidden by caffeine, at its narrowest (dotted fill)'],
+    ['circadian', 'process C (dash dot)'],
+    ['sleep', 'the sleep window (vertical rules)']
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Readout
+  // ---------------------------------------------------------------------------
+
+  function stat(k, v, n) {
+    return '<div class="stat"><span class="k">' + esc(k) + '</span>' +
+      '<span class="v">' + esc(v) + '</span>' +
+      (n ? '<span class="n">' + esc(n) + '</span>' : '') + '</div>';
+  }
+
+  function buildReadout(scenario) {
+    var b = scenario.atBedtime, pop = scenario.atBedtimePopulation;
+    var ratio = b.low > 0 ? (b.high / b.low).toFixed(1) + 'x' : 'undefined';
+    var out = '';
+    out += stat('caffeine at ' + hourToClock(scenario.bedHour) + ', half-life ' +
+      state.halfLifeLow + ' to ' + state.halfLifeHigh + ' h',
+      interval(b.low, b.high),
+      'the top of the interval is ' + ratio + ' the bottom');
+    out += stat('the same figure across the population band (2 to 10 h)',
+      interval(pop.low, pop.high),
+      'this is the honest width if you know nothing about your own metabolism');
+    out += stat('as a plasma level at ' + state.massKg + ' kg',
+      interval(M.plasmaConcentration(b.low, state.massKg),
+        M.plasmaConcentration(b.high, state.massKg), ' mg/L'),
+      'volume of distribution taken as ' + M.VD.litresPerKg + ' L/kg, itself uncertain');
+    out += stat('peak of the band',
+      mg(scenario.peak.high) + ' at ' + hourToClock(scenario.startHour + scenario.peak.hours),
+      'the slow-clearance edge of the band');
+    out += stat('true sleep pressure at bedtime',
+      scenario.sAtBedtime.toFixed(3),
+      'caffeine does not change this number at all');
+    out += stat('what that pressure feels like',
+      scenario.feltAtBedtime.low.toFixed(3) + ' to ' + scenario.feltAtBedtime.high.toFixed(3),
+      'hidden: ' + (scenario.sAtBedtime - scenario.feltAtBedtime.high).toFixed(3) + ' to ' +
+      (scenario.sAtBedtime - scenario.feltAtBedtime.low).toFixed(3) +
+      ' units, from an unfitted mapping');
+
+    var latest = M.latestDoseTimeBand({
+      doses: scenario.doses, thresholdMg: state.thresholdMg, doseMg: state.latestDoseMg,
+      bedOffset: scenario.bedOffset, sleepHours: state.sleepHours,
+      pkOptions: scenario.pkOptions, stepMinutes: 2,
+      halfLifeLow: state.halfLifeLow, halfLifeHigh: state.halfLifeHigh
+    });
+    var latestText, latestNote;
+    if (latest.ok) {
+      latestText = hourToClock(scenario.startHour + latest.conservative.hoursFromStart) +
+        ' to ' + hourToClock(scenario.startHour + latest.optimistic.hoursFromStart);
+      latestNote = 'the earlier time assumes a ' + state.halfLifeHigh +
+        ' h half-life. Act on that one.';
+    } else {
+      latestText = 'no time works';
+      latestNote = (latest.conservative.reason || latest.optimistic.reason || '');
+    }
+    out += stat('latest time for another ' + mg(state.latestDoseMg) + ', staying under ' +
+      mg(state.thresholdMg) + ' all night', latestText, latestNote);
+
+    if (scenario.crash.ok) {
+      out += stat('worst unmasking while awake',
+        hourToClock(scenario.startHour + scenario.crash.hours),
+        'felt pressure rising ' + scenario.crash.feltRisePerHour.toFixed(4) +
+        '/h while true pressure rose ' + scenario.crash.trueRisePerHour.toFixed(4) + '/h');
+    } else {
+      out += stat('worst unmasking while awake', 'not available', scenario.crash.reason);
+    }
+    return out;
+  }
+
+  function buildCursorReadout(scenario) {
+    if (cursorHours === null) {
+      return '<small>Point at the chart, or focus it and use the left and right arrow keys, ' +
+        'for the interval at one moment.</small>';
+    }
+    var band = M.caffeineBandAt(scenario.doses, cursorHours,
+      state.halfLifeLow, state.halfLifeHigh, scenario.pkOptions);
+    var pop = M.caffeineBandAt(scenario.doses, cursorHours,
+      M.HALF_LIFE.populationLow, M.HALF_LIFE.populationHigh, scenario.pkOptions);
+    var trueS = M.interpolate(scenario.grid, scenario.processS.values, cursorHours);
+    var feltLo = M.interpolate(scenario.grid, scenario.felt.low, cursorHours);
+    var feltHi = M.interpolate(scenario.grid, scenario.felt.high, cursorHours);
+    var c = M.interpolate(scenario.grid, scenario.processC, cursorHours);
+    return '<strong>' + esc(hourToClock(scenario.startHour + cursorHours)) + '</strong>' +
+      ' &nbsp; caffeine ' + esc(interval(band.low, band.high)) +
+      ' &nbsp;(population ' + esc(interval(pop.low, pop.high)) + ')' +
+      ' &nbsp; true S ' + trueS.toFixed(3) +
+      ' &nbsp; felt S ' + feltLo.toFixed(3) + ' to ' + feltHi.toFixed(3) +
+      ' &nbsp; process C ' + (c >= 0 ? '+' : '') + c.toFixed(2);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Reference sections, rendered from the model so there is one source of truth
+  // ---------------------------------------------------------------------------
+
+  function citeLinks(keys) {
+    return (keys || []).map(function (k) {
+      var c = M.CITATIONS[k];
+      if (!c) throw new Error('unresolved citation key: ' + k);
+      return c.url
+        ? '<a href="' + esc(c.url) + '">' + esc(k) + '</a>'
+        : esc(k);
+    }).join(', ');
+  }
+
+  function buildDrinkTable() {
+    var rows = M.DRINKS.map(function (d) {
+      return '<tr><td>' + esc(d.label) + '<br><small>' + esc(d.serving) + '</small></td>' +
+        '<td class="num">' + d.lowMg + ' to ' + d.highMg + '</td>' +
+        '<td>' + esc(d.note) + '</td>' +
+        '<td class="cite">' + citeLinks((d.cite || []).concat(d.wideCite || [])) + '</td></tr>';
+    }).join('');
+    return '<table><thead><tr><th>Drink</th><th class="num">mg</th><th>Note</th>' +
+      '<th>Source</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  function buildModifierTable() {
+    var rows = M.HALF_LIFE_MODIFIERS.map(function (m) {
+      return '<tr><td>' + esc(m.factor) + '</td><td>' + esc(m.direction) + '</td>' +
+        '<td>' + esc(m.uncertainty) + '</td>' +
+        '<td class="cite">' + citeLinks(m.cite) + '</td></tr>';
+    }).join('');
+    return '<table><thead><tr><th>Factor</th><th>Reported direction</th>' +
+      '<th>How sure</th><th>Source</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  function buildFindings() {
+    return '<ul class="tight">' + M.FINDINGS.map(function (f) {
+      return '<li>' + esc(f.claim) + ' <span class="cite">[' + citeLinks(f.cite) + ']</span>' +
+        '<br><small>' + esc(f.caveat) + '</small></li>';
+    }).join('') + '</ul>';
+  }
+
+  function buildSources() {
+    return '<ol class="sources">' + M.citedKeys().map(function (k) {
+      var c = M.CITATIONS[k];
+      return '<li><span class="mono">' + esc(k) + '</span> ' + esc(c.text) +
+        (c.url ? ' <a href="' + esc(c.url) + '">link</a>' : '') + '</li>';
+    }).join('') + '</ol>';
+  }
+
+  function buildParameterTable() {
+    var rows = [
+      ['Elimination half-life band', state.halfLifeLow + ' to ' + state.halfLifeHigh + ' h',
+        M.HALF_LIFE.caveat, M.HALF_LIFE.cite],
+      ['Population half-life band',
+        M.HALF_LIFE.populationLow + ' to ' + M.HALF_LIFE.populationHigh + ' h',
+        'The spread of individual values reported across studies in healthy adults.',
+        M.HALF_LIFE.cite],
+      ['Time to peak (tmax)', state.tmaxHours + ' h', M.TMAX.caveat, M.TMAX.cite],
+      ['Volume of distribution', M.VD.litresPerKg + ' L/kg', M.VD.caveat, M.VD.cite],
+      ['Share of clearance via CYP1A2', M.CYP1A2_SHARE.percent + ' percent',
+        M.CYP1A2_SHARE.note, M.CYP1A2_SHARE.cite],
+      ['Process S time constants',
+        'rise ' + M.PROCESS_S.tauRiseHours + ' h, fall ' + M.PROCESS_S.tauFallHours + ' h',
+        M.PROCESS_S.caveat, M.PROCESS_S.cite],
+      ['Process C', M.PROCESS_C.periodHours + ' h period, trough ' +
+        M.PROCESS_C.troughHoursBeforeWake + ' h before wake', M.PROCESS_C.caveat,
+        M.PROCESS_C.cite],
+      ['Masking of process S by caffeine',
+        'Emax ' + M.MASKING.emaxLow + ' to ' + M.MASKING.emaxHigh + ', EC50 ' +
+        M.MASKING.ec50Low + ' to ' + M.MASKING.ec50High + ' mg',
+        M.MASKING.caveat, M.MASKING.cite]
+    ];
+    return '<table><thead><tr><th>Parameter</th><th>Value used</th>' +
+      '<th>What is uncertain about it</th><th>Source</th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        return '<tr><td>' + esc(r[0]) + '</td><td class="mono">' + esc(r[1]) + '</td>' +
+          '<td>' + esc(r[2]) + '</td><td class="cite">' + citeLinks(r[3]) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Controls
+  // ---------------------------------------------------------------------------
+
+  function buildDoseControls() {
+    var options = M.DRINKS.map(function (d) {
+      return '<option value="' + esc(d.id) + '">' + esc(d.label) + ' (' + d.lowMg +
+        ' to ' + d.highMg + ' mg)</option>';
+    }).join('');
+    return state.doses.map(function (d, i) {
+      var isDrink = d.kind === 'drink';
+      return '<div class="dose-row">' +
+        '<div class="field"><label for="dose-time-' + i + '">time</label>' +
+        '<input id="dose-time-' + i + '" type="time" data-dose="' + i + '" data-role="time" ' +
+        'value="' + esc(hourToClock(d.clockHour)) + '"></div>' +
+        '<div class="field"><label for="dose-kind-' + i + '">what</label>' +
+        '<select id="dose-kind-' + i + '" data-dose="' + i + '" data-role="kind">' +
+        '<option value="drink"' + (isDrink ? ' selected' : '') + '>a drink from the table</option>' +
+        '<option value="exact"' + (isDrink ? '' : ' selected') + '>an exact mg figure</option>' +
+        '</select></div>' +
+        (isDrink
+          ? '<div class="field"><label for="dose-drink-' + i + '">drink</label>' +
+            '<select id="dose-drink-' + i + '" data-dose="' + i + '" data-role="drink">' +
+            options.replace('value="' + esc(d.drinkId) + '"',
+              'value="' + esc(d.drinkId) + '" selected') +
+            '</select></div>'
+          : '<div class="field"><label for="dose-mg-' + i + '">mg</label>' +
+            '<input id="dose-mg-' + i + '" type="number" min="0" max="2000" step="5" ' +
+            'data-dose="' + i + '" data-role="mg" value="' + (d.mg === undefined ? 100 : d.mg) +
+            '"></div>') +
+        '<button type="button" data-dose="' + i + '" data-role="remove">remove</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  function readControls() {
+    state.wakeHour = clockToHour(el('wake').value);
+    state.bedHour = clockToHour(el('bed').value);
+    state.sleepHours = Number(el('sleep').value);
+    state.thresholdMg = Number(el('threshold').value);
+    state.latestDoseMg = Number(el('latest').value);
+    state.massKg = Number(el('mass').value);
+    state.tmaxHours = Number(el('tmax').value);
+    state.mode = el('mode').value;
+    state.halfLifeLow = Number(el('hl-low').value);
+    state.halfLifeHigh = Number(el('hl-high').value);
+    state.showPopulationBand = el('show-pop').checked;
+
+    // Validate rather than silently repairing, so a nonsense input is visible.
+    var problems = [];
+    if (!(state.halfLifeHigh >= state.halfLifeLow)) {
+      problems.push('the half-life band runs backwards (' + state.halfLifeLow + ' to ' +
+        state.halfLifeHigh + ' h)');
+    }
+    if (!(state.halfLifeLow >= M.HALF_LIFE.hardMin)) {
+      problems.push('the low half-life is below ' + M.HALF_LIFE.hardMin + ' h');
+    }
+    if (!(state.halfLifeHigh <= M.HALF_LIFE.hardMax)) {
+      problems.push('the high half-life is above ' + M.HALF_LIFE.hardMax + ' h');
+    }
+    if (!(state.tmaxHours > 0)) problems.push('tmax must be above zero');
+    if (!(state.sleepHours > 0)) problems.push('the sleep window must be above zero');
+    if (!(state.massKg > 0)) problems.push('body mass must be above zero');
+    if (state.mode === 'absorption' && Math.LN2 / state.halfLifeLow >= 1 / state.tmaxHours) {
+      problems.push('a ' + state.halfLifeLow + ' h half-life cannot peak as late as ' +
+        state.tmaxHours + ' h. Lower tmax or raise the low half-life.');
+    }
+    return problems;
+  }
+
+  function wireControls() {
+    ['wake', 'bed', 'sleep', 'threshold', 'latest', 'mass', 'tmax', 'mode',
+      'hl-low', 'hl-high', 'show-pop'].forEach(function (id) {
+      el(id).addEventListener('input', render);
+      el(id).addEventListener('change', render);
+    });
+
+    el('hl-preset').addEventListener('change', function () {
+      var v = this.value;
+      if (v === 'default') { el('hl-low').value = 3; el('hl-high').value = 7; }
+      else if (v === 'population') { el('hl-low').value = 2; el('hl-high').value = 10; }
+      else if (v === 'smoker') { el('hl-low').value = 1.5; el('hl-high').value = 4; }
+      else if (v === 'contraceptive') { el('hl-low').value = 6; el('hl-high').value = 14; }
+      if (v !== 'custom') render();
+    });
+
+    el('add-dose').addEventListener('click', function () {
+      state.doses.push({ kind: 'exact', mg: 100, clockHour: 15 });
+      renderDoses();
+      render();
+    });
+
+    el('doses').addEventListener('input', onDoseEvent);
+    el('doses').addEventListener('change', onDoseEvent);
+    el('doses').addEventListener('click', function (e) {
+      var t = e.target;
+      if (t && t.getAttribute && t.getAttribute('data-role') === 'remove') {
+        state.doses.splice(Number(t.getAttribute('data-dose')), 1);
+        renderDoses();
+        render();
+      }
+    });
+
+    ['auto', 'light', 'dark'].forEach(function (mode) {
+      el('theme-' + mode).addEventListener('click', function () {
+        if (mode === 'auto') root.removeAttribute('data-theme');
+        else root.setAttribute('data-theme', mode);
+        ['auto', 'light', 'dark'].forEach(function (m) {
+          el('theme-' + m).setAttribute('aria-pressed', String(m === mode));
+        });
+      });
+    });
+
+    var wrap = el('chart-wrap');
+    wrap.addEventListener('pointermove', function (e) {
+      var svg = document.getElementById('chart');
+      if (!svg) return;
+      var box = svg.getBoundingClientRect();
+      var vbWidth = C.DEFAULT_LAYOUT.width;
+      var px = (e.clientX - box.left) * (vbWidth / box.width);
+      cursorHours = lastGeometry ? lastGeometry.xToHours(px) : null;
+      render();
+    });
+    wrap.addEventListener('pointerleave', function () { cursorHours = null; render(); });
+    wrap.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      var step = e.shiftKey ? 1 : 5 / 60;
+      if (cursorHours === null) cursorHours = 8;
+      cursorHours += (e.key === 'ArrowRight' ? step : -step);
+      cursorHours = Math.max(0, Math.min(24, cursorHours));
+      render();
+    });
+  }
+
+  function onDoseEvent(e) {
+    var t = e.target;
+    if (!t || !t.getAttribute) return;
+    var idx = t.getAttribute('data-dose');
+    if (idx === null) return;
+    var d = state.doses[Number(idx)];
+    if (!d) return;
+    var role = t.getAttribute('data-role');
+    if (role === 'time') d.clockHour = clockToHour(t.value);
+    else if (role === 'mg') d.mg = Number(t.value);
+    else if (role === 'drink') d.drinkId = t.value;
+    else if (role === 'kind') {
+      d.kind = t.value;
+      if (d.kind === 'drink' && !d.drinkId) d.drinkId = 'brewed-coffee';
+      if (d.kind === 'exact' && d.mg === undefined) d.mg = 100;
+      renderDoses();
+    }
+    render();
+  }
+
+  function renderDoses() {
+    el('doses').innerHTML = buildDoseControls();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Render
+  // ---------------------------------------------------------------------------
+
+  var lastGeometry = null;
+
+  function render() {
+    try {
+      var problems = readControls();
+      var box = el('input-problems');
+      if (problems.length) {
+        box.innerHTML = '<div class="notice"><strong>These inputs cannot be modelled:</strong> ' +
+          esc(problems.join('; ')) + '. The chart below is from the last usable settings.</div>';
+        root.setAttribute('data-render', 'ok-with-input-problems');
+        return;
+      }
+      box.innerHTML = '';
+
+      var scenario = M.buildScenario({
+        wakeHour: state.wakeHour, bedHour: state.bedHour, mode: state.mode,
+        tmaxHours: state.tmaxHours, halfLifeLow: state.halfLifeLow,
+        halfLifeHigh: state.halfLifeHigh, doses: state.doses.map(resolveDose)
+      });
+      var geo = C.geometry(scenario, {
+        thresholdMg: state.thresholdMg,
+        showPopulationBand: state.showPopulationBand
+      });
+      lastGeometry = geo;
+
+      var svg = el('chart');
+      svg.setAttribute('viewBox', '0 0 ' + geo.width + ' ' + geo.height);
+      svg.innerHTML = buildSvg(geo, scenario);
+
+      el('readout').innerHTML = buildReadout(scenario);
+      el('cursor-readout').innerHTML = buildCursorReadout(scenario);
+      el('chart-summary').textContent =
+        'Three stacked panels sharing one time axis from ' +
+        hourToClock(scenario.startHour) + ' to ' + hourToClock(scenario.startHour) +
+        ' the next day. Top panel: caffeine in the body in mg, drawn as a band spanning a ' +
+        state.halfLifeLow + ' to ' + state.halfLifeHigh + ' hour half-life, reaching ' +
+        interval(scenario.atBedtime.low, scenario.atBedtime.high) + ' at bedtime. ' +
+        'Middle panel: process S sleep pressure, with the true curve at ' +
+        scenario.sAtBedtime.toFixed(2) + ' at bedtime and the felt curve lower by ' +
+        (scenario.sAtBedtime - scenario.feltAtBedtime.mid).toFixed(2) +
+        ' units because caffeine is masking it. Bottom panel: the circadian process C.';
+
+      renderCount += 1;
+      root.setAttribute('data-render', 'ok');
+      root.setAttribute('data-render-count', String(renderCount));
+    } catch (err) {
+      reportError('render', err);
+    }
+  }
+
+  function boot() {
+    try {
+      el('legend').innerHTML = LEGEND.map(function (pair) {
+        return '<span class="legend-item">' + swatch(pair[0]) + '<span>' + esc(pair[1]) +
+          '</span></span>';
+      }).join('');
+      el('parameters').innerHTML = buildParameterTable();
+      el('modifiers').innerHTML = buildModifierTable();
+      el('drinks').innerHTML = buildDrinkTable();
+      el('findings').innerHTML = buildFindings();
+      el('sources').innerHTML = buildSources();
+      el('citation-count').textContent = String(M.citedKeys().length);
+      renderDoses();
+      wireControls();
+      render();
+    } catch (err) {
+      reportError('boot', err);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+}());
+
+</script>
+</body>
+</html>
