@@ -16,6 +16,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>caffeine-clock: caffeine pharmacokinetics with an honest uncertainty band</title>
 <meta name="description" content="A caffeine pharmacokinetic and two-process sleep pressure calculator that reports every answer as an interval, because the half-life it depends on varies several-fold between people.">
+<!--
+  Inline data-URI favicon. Without one, a browser serving this page over HTTP asks for
+  /favicon.ico, gets a 404 and logs a console error, which was measured in a real browser
+  rather than assumed. A data URI keeps the page self-contained: nothing is fetched.
+  The xmlns is an XML namespace identifier and is never dereferenced by anything.
+-->
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%23a24a12'/%3E%3Cpath%20d='M5%2025C9%2010%2013%206%2017%2013s6%2013%2010%2010'%20fill='none'%20stroke='%23ffe9d6'%20stroke-width='3'%20stroke-linecap='round'/%3E%3Cpath%20d='M5%2027h22'%20stroke='%23ffe9d6'%20stroke-width='2'%20opacity='.55'/%3E%3C/svg%3E">
 <style>
 /*
  * caffeine-clock page styles.

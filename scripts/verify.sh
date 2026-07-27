@@ -181,12 +181,31 @@ check_absent 'XMLHttpRequest'       'XMLHttpRequest'
 check_absent 'WebSocket'            'new[[:space:]]+WebSocket'
 check_absent 'importScripts'        'importScripts'
 check_absent 'iframe'               '<iframe'
+# Every <link> must be a data: URI. rel="icon" is the only one the page has, and it must
+# stay inline rather than becoming a request for /favicon.ico.
+if python3 - "$PAGE" <<'PY'
+import re, sys
+links = re.findall(r"<link\b[^>]*>", open(sys.argv[1], encoding="utf-8").read())
+print("    %d <link> tag(s) in the page" % len(links))
+bad = [t for t in links if 'href="data:' not in t]
+for t in links:
+    print("      " + t[:88] + ("..." if len(t) > 88 else ""))
+if bad:
+    print("    FAIL a <link> points somewhere other than a data: URI")
+    sys.exit(1)
+print("    ok   every <link> is an inline data: URI, so nothing is fetched")
+PY
+then :; else fail 'the page has a <link> that is not an inline data: URI'; fi
 # The remote URLs that ARE allowed are citation links the reader may click. Confirm each one
 # is inside a CITATIONS entry and is https, so a http:// tracker cannot slip in as a "source".
 if python3 - "$PAGE" <<'PY'
 import re, sys
 src = open(sys.argv[1], encoding="utf-8").read()
-urls = sorted(set(re.findall(r"https?://[^\s\"'<>)]+", src)))
+# XML namespace identifiers are strings that name a vocabulary. No user agent dereferences
+# them, and an SVG without one is invalid, so they are not remote resources.
+NAMESPACES = {"http://www.w3.org/2000/svg", "http://www.w3.org/1999/xlink",
+              "http://www.w3.org/1999/xhtml"}
+urls = sorted(set(re.findall(r"https?://[^\s\"'<>)%]+", src)) - NAMESPACES)
 bad = [u for u in urls if not u.startswith("https://")]
 print("    %d distinct remote URL(s) in the file, all of them citation links the reader may"
       " click" % len(urls))

@@ -155,7 +155,359 @@ bash scripts/verify.sh
 
 ## Status
 
-PLACEHOLDER, replaced by the real run.
+`bash scripts/verify.sh` exits **0**. Real pasted output below, 262 lines of it. The full run
+is 425 lines and prints a deviation for every one of its 138 model assertions and 84
+independent assertions, so four runs of lines with the same shape are cut and each cut says
+how many lines it removed and what they were. Every remaining line is byte-for-byte what the
+command printed.
+
+```
+caffeine-clock verify
+repo:   /home/jesse/Projects/thousand/projects/caffeine-clock
+node:   v24.13.0
+python: Python 3.12.3
+
+================================================================================
+1. model test suite (independent expected values, two negative controls)
+================================================================================
+caffeine-clock model checks (20 checks)
+  ok    one half-life leaves exactly half
+    ok   decayFraction(5, 5): got 0.5 want 0.5 (exact equality required)
+    ok   decayFraction(3, 3): got 0.5 want 0.5 (exact equality required)
+    ok   decayFraction(7.25, 7.25): got 0.5 want 0.5 (exact equality required)
+    ok   200 mg, instant, t = h = 5 h: got 100. want 100. (exact equality required)
+    ok   137 mg, instant, t = h = 4.5 h: got 68.5 want 68.5 (exact equality required)
+  ok    n half-lives leave dose / 2^n
+    ok   n=1 (5 h): got 100. want 100. abs dev 0.000e+0 rel dev 0.000e+0 tol 1.0e-15
+    ok   n=2 (10 h): got 50. want 50. abs dev 0.000e+0 rel dev 0.000e+0 tol 1.0e-15
+    ok   n=3 (15 h): got 25. want 25. abs dev 0.000e+0 rel dev 0.000e+0 tol 1.0e-15
+    ok   n=10 (50 h): got 0.1953125 want 0.1953125 abs dev 0.000e+0 rel dev 0.000e+0 tol 1.0e-15
+[... 128 lines elided: 18 more checks, 138 assertions in total, each with its own deviation ...]
+    ok   inverted dose range: threw: dose mgHigh (100) is below mgLow (300)
+    ok   unknown dose side: threw: unknown dose side: sideways
+    ok   unknown constraint: threw: unknown constraint: whenever
+    ok   tmax that no absorption rate can produce: threw: no absorption rate can place the peak at tmax=3 h with a half-life of 0.2 h (eli
+    ok   a solvable tmax does not throw
+    ok   mismatched series lengths in crashMetrics: threw: crashMetrics: series lengths differ
+    ok   an unknown drink id returns null rather than a plausible default
+    ok   a known drink id resolves
+  ok    plasma concentration conversion
+    ok   200 mg, 70 kg, 0.6 L/kg: got 4.76190476 want 4.76190476 abs dev 0.000e+0 rel dev 0.000e+0 tol 1.0e-15
+    ok   same figure written out: got 4.76190476 want 4.76190476 abs dev 0.000e+0 rel dev 0.000e+0 tol 1.0e-15
+    ok   zero body mass: threw: bodyMassKg must be greater than zero, got 0
+  ok    every citation resolves and every citation is used
+    ok   all 21 cited keys resolve in CITATIONS
+    ok   no citation is defined but unused: 21 defined, all used
+    ok   every citation has real text
+    ok   every drink has a low/high range, a serving size and a citation
+    ok   the masking parameters are flagged as unfitted: MASKING.fitted is false
+  ok    no em dash anywhere in the model source
+    ok   em dash count in src/model.js: got 0 want 0 (exact equality required)
+
+negative controls: the checks above must FAIL on a deliberately broken model
+  1. elimination stubbed out (the curve never decays)
+     ok      "one half-life leaves exactly half" failed as required (5 assertion(s): decayFraction(5, 5); decayFraction(3, 3))
+     ok      "n half-lives leave dose / 2^n" failed as required (5 assertion(s): n=1 (5 h); n=2 (10 h))
+     ok      "with no further doses the curve strictly decreases" failed as required (2 assertion(s): instant mode: every one of the 5-minute steps is a fall; absorption mode strictly falls after tmax)
+     ok      "mass balance: remaining + eliminated + unabsorbed = dose" failed as required (10 assertion(s): instant t=0.25 h, sum of the three compartments; instant t=1 h, sum of the three compartments)
+     ok      the stub is a running model: 200 mg still 200 mg after 50 h
+  2. the uncertainty band collapsed to a single point
+     ok      "the uncertainty band widens with time" failed as required (4 assertion(s): high/low ratio strictly increases from 2 h to 24 h; absolute width in mg strictly increases over 2 to 6 h)
+     ok      "no headline number is ever reported as a point" failed as required (4 assertion(s): caffeine at bedtime is an interval of nonzero width; the population band is wider than the default band)
+     ok      "dose uncertainty propagates alongside half-life uncertainty" failed as required (3 assertion(s): with h pinned at 5 h, the band ratio equals 322/51; dose plus half-life is wider than half-life alone)
+     ok      the stub is a running model with a zero-width band at 8 h
+
+summary: 20/20 checks passed, 138 assertions printed, 0 negative-control problem(s)
+PASS
+
+stage 1 passed
+
+================================================================================
+2. independent cross-check, recomputed in Python from the equations
+================================================================================
+independent cross-check of caffeine-clock, recomputed in Python
+
+  1. after n half-lives, dose / 2^n, computed here as a literal
+    ok   n= 1, t=  5.0 h                                            got 100 want 100  abs 0.000e+00  rel 0.000e+00  tol 1.0e-13
+    ok   n= 2, t= 10.0 h                                            got 50 want 50  abs 0.000e+00  rel 0.000e+00  tol 1.0e-13
+    ok   n= 3, t= 15.0 h                                            got 25 want 25  abs 0.000e+00  rel 0.000e+00  tol 1.0e-13
+[... 8 lines elided: the rest of the decay identities ...]
+  2. one-compartment absorption model against a Newton-solved ka
+    ok   ka, half-life 2 h (bisection vs Newton)                    got 3.38542719141 want 3.38542719141  abs 4.441e-16  rel 1.312e-16  tol 1.0e-12
+    ok   ka, half-life 3 h (bisection vs Newton)                    got 4.04926229159 want 4.04926229159  abs 0.000e+00  rel 0.000e+00  tol 1.0e-12
+    ok   ka, half-life 5 h (bisection vs Newton)                    got 4.88929459927 want 4.88929459927  abs 8.882e-16  rel 1.817e-16  tol 1.0e-12
+[... 4 lines elided: ka at the other half-lives, and the absorption sample sweep ...]
+  3. mass balance, eliminated mass by Gauss-Legendre quadrature
+    ok   instant t=0.25  sum of the three compartments              got 200 want 200  abs 0.000e+00  rel 0.000e+00  tol 1.0e-09
+    ok   instant t=0.25  eliminated vs quadrature                   got 6.81273421503 want 6.81273421503  abs 9.770e-15  rel 1.434e-15  tol 1.0e-09
+    ok   instant t=0.25  unabsorbed vs D*e^(-ka t)                  got 0 want 0  abs 0.000e+00  rel 0.000e+00  tol 1.0e-09
+    ok   instant t=1     sum of the three compartments              got 200 want 200  abs 0.000e+00  rel 0.000e+00  tol 1.0e-09
+    ok   instant t=1     eliminated vs quadrature                   got 25.8898873408 want 25.8898873408  abs 3.553e-14  rel 1.372e-15  tol 1.0e-09
+    ok   instant t=1     unabsorbed vs D*e^(-ka t)                  got 0 want 0  abs 0.000e+00  rel 0.000e+00  tol 1.0e-09
+[... 24 lines elided: the remaining mass balance times and modes ...]
+  4. superposition of doses, which must be exact
+    ok   two 100 mg at one instant vs one 200 mg, worst over 24 h   got 0 want 0  abs 0.000e+00  rel 0.000e+00  tol 1.0e-12
+    ok   four 50 mg at one instant, at t=8 h                        got 102.918105804 want 102.918105804  abs 0.000e+00  rel 0.000e+00  tol 1.0e-10
+    ok   three-dose schedule, worst over 24 h (at t=0.5 h)          got 2.84217094304e-14 want 0  abs 2.842e-14  rel 2.842e-14  tol 1.0e-10
+  5. the uncertainty band against a 2001-point half-life sweep
+    ok   band at t= 1 h is not inverted  [41.9852 to 295.6272 mg]
+    ok   band at t= 2 h is not inverted  [34.0557 to 269.0383 mg]
+    ok   band at t= 4 h is not inverted  [21.4641 to 220.7067 mg]
+    ok   band at t= 8 h is not inverted  [61.5431 to 224.2016 mg]
+    ok   band at t=12 h is not inverted  [24.4236 to 150.8765 mg]
+    ok   band at t=16 h is not inverted  [9.6925 to 101.5324 mg]
+    ok   band at t=20 h is not inverted  [3.8465 to 68.3262 mg]
+    ok   band at t=24 h is not inverted  [1.5265 to 45.9801 mg]
+    ok   band low vs the swept envelope, worst (at t=None h)        got 0 want 0  abs 0.000e+00  rel 0.000e+00  tol 1.0e-06
+    ok   band high vs the swept envelope, worst                     got 0 want 0  abs 0.000e+00  rel 0.000e+00  tol 1.0e-06
+  6. the band must genuinely WIDEN, or uncertainty is not propagating
+         high/low ratio: 2h:1.251  4h:1.629  6h:2.121  8h:2.762  10h:3.596  12h:4.683  16h:7.941  20h:13.466  24h:22.835
+    ok   the high/low ratio strictly increases from 2 h to 24 h  [1.2512 at 2 h to 22.8349 at 24 h]
+    ok   instant mode, ratio at t= 4 h vs exact 2^(t(1/3-1/7))      got 1.69572798376 want 1.69572798376  abs 2.220e-16  rel 1.309e-16  tol 1.0e-12
+    ok   instant mode, ratio at t= 8 h vs exact 2^(t(1/3-1/7))      got 2.87549339489 want 2.87549339489  abs 4.441e-16  rel 1.544e-16  tol 1.0e-12
+    ok   instant mode, ratio at t=12 h vs exact 2^(t(1/3-1/7))      got 4.87605461682 want 4.87605461682  abs 8.882e-16  rel 1.822e-16  tol 1.0e-12
+    ok   instant mode, ratio at t=16 h vs exact 2^(t(1/3-1/7))      got 8.26846226406 want 8.26846226406  abs 0.000e+00  rel 0.000e+00  tol 1.0e-12
+    ok   instant mode, ratio at t=20 h vs exact 2^(t(1/3-1/7))      got 14.0210628438 want 14.0210628438  abs 1.776e-15  rel 1.267e-16  tol 1.0e-12
+    ok   instant mode, ratio at t=24 h vs exact 2^(t(1/3-1/7))      got 23.7759086262 want 23.7759086262  abs 3.553e-15  rel 1.494e-16  tol 1.0e-12
+         absorption prefactor ka/(ka-ke): h=3 gives 1.060512351, h=7 gives 1.018536996, ratio 0.960419740
+    ok   absorption mode, ratio at t=12 h vs its analytic tail      got 4.68305910513 want 4.68305910513  abs 8.882e-16  rel 1.897e-16  tol 1.0e-09
+    ok   absorption mode, ratio at t=16 h vs its analytic tail      got 7.94119437415 want 7.94119437415  abs 0.000e+00  rel 0.000e+00  tol 1.0e-09
+    ok   absorption mode, ratio at t=20 h vs its analytic tail      got 13.4661055247 want 13.4661055247  abs 1.776e-15  rel 1.319e-16  tol 1.0e-09
+    ok   absorption mode, ratio at t=24 h vs its analytic tail      got 22.8348519704 want 22.8348519704  abs 3.553e-15  rel 1.556e-16  tol 1.0e-09
+         absolute width mg: 2h:33.55  4h:52.91  6h:59.43  8h:58.85  10h:54.63  12h:48.82  16h:36.52  20h:26.03  24h:18.09
+    ok   width at 12 h is at least 1.4x the width at 2 h  [growth 1.4551]
+  7. the end-to-end CLI, recomputed here from its own stated inputs
+         CLI reported doses: [(200, 200, 0.5), (51, 322, 6.0)]
+    ok   stated band 3 to 7 h, bottom of the interval at bedtime    got 11.2710805594 want 11.2710805594  abs 0.000e+00  rel 0.000e+00  tol 1.0e-06
+    ok   stated band 3 to 7 h, top of the interval at bedtime       got 165.737543254 want 165.737543254  abs 0.000e+00  rel 0.000e+00  tol 1.0e-06
+    ok   population band 2 to 10 h, bottom of the interval at bedtime got 2.81053909651 want 2.81053909651  abs 0.000e+00  rel 0.000e+00  tol 1.0e-06
+    ok   population band 2 to 10 h, top of the interval at bedtime  got 231.972066384 want 231.972066384  abs 0.000e+00  rel 0.000e+00  tol 1.0e-06
+    ok   plasma mg/L at the bottom of the interval                  got 0.268359060939 want 0.268359060939  abs 0.000e+00  rel 0.000e+00  tol 1.0e-12
+    ok   the CLI reports bedtime as an interval, not a point  [11.2711 to 165.7375 mg, width 154.4665 mg]
+    ok   the CLI states it is not medical advice in its JSON
+    ok   the CLI lists its sources  [21 sources]
+    ok   recomputed peak over the sleep window at the fast-clearance answer got 49.9870800029 want 49.9870800029  abs 7.105e-15  rel 1.421e-16  tol 1.0e-06
+    ok   that peak really is at or under the 50 mg threshold  [peak 49.9871 mg]
+    ok   two minutes later really does break the threshold, so this is a boundary  [peak 50.0660 mg two minutes later]
+
+independent check passed: 84 assertions, all deviations inside tolerance
+
+stage 2 passed
+
+================================================================================
+3. docs/index.html is a current build of src/
+================================================================================
+docs/index.html matches a fresh build of src/ (123034 bytes)
+stage 3 passed
+
+================================================================================
+4. the CLI, end to end, against a hand-computed number
+================================================================================
+    ok   bottom of the interval: got 21.763764082403 mg, hand value 200*2^-3.2 = 21.763764082403 mg, abs dev 0.000e+00 mg, rel dev 0.000e+00
+    ok   top of the interval: got 21.763764082403 mg, hand value 200*2^-3.2 = 21.763764082403 mg, abs dev 0.000e+00 mg, rel dev 0.000e+00
+    ok   statedBandMg       11.271081 to 165.737543, width 154.466463
+    ok   populationBandMg   2.810539 to 231.972066, width 229.161527
+    ok   plasmaMgPerLitre   0.268359 to 3.946132, width 3.677773
+    ok   the 2 to 10 h population band strictly contains and exceeds the 3 to 7 h band (widths 229.1615 vs 154.4665 mg)
+    exit codes: malformed dose 2, backwards half-life band 2, unknown option 2,
+                --help 0, --sources 0, --list-drinks 0
+    ok   the CLI report contains "not medical advice"
+    ok   the CLI report contains "population averages"
+    ok   the CLI report contains "CYP1A2"
+    ok   the CLI report contains "pregnancy"
+    ok   the CLI report contains "liver disease"
+
+================================================================================
+5. the page is self-contained
+================================================================================
+    page size: 123045 bytes
+    ok   no external script (pattern <script[^>]+\bsrc[[:space:]]*=)
+    ok   no external stylesheet (pattern <link[^>]+stylesheet)
+    ok   no remote image (pattern <(img|image)[^>]+(src|href)="[a-z]+:)
+    ok   no css @import (pattern ^[[:space:]]*@import)
+    ok   no webfont (pattern ^[[:space:]]*@font-face)
+    ok   no remote css url() (pattern url\([[:space:]]*.?https?:)
+    ok   no fetch call (pattern [^a-zA-Z.]fetch[[:space:]]*\()
+    ok   no XMLHttpRequest (pattern XMLHttpRequest)
+    ok   no WebSocket (pattern new[[:space:]]+WebSocket)
+    ok   no importScripts (pattern importScripts)
+    ok   no iframe (pattern <iframe)
+    1 <link> tag(s) in the page
+      <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20...
+    ok   every <link> is an inline data: URI, so nothing is fetched
+    20 distinct remote URL(s) in the file, all of them citation links the reader may click
+      https://doi.org/10.1007/978-3-642-13443-2_3
+      https://doi.org/10.1007/BF00613933
+      https://doi.org/10.1016/0006-8993(95
+      https://doi.org/10.1016/0304-3940(94
+      https://doi.org/10.1016/j.bcp.2008.02.024
+      https://doi.org/10.1039/c1fo10240k
+      ... and 14 more
+    ok   every remote URL is https and none of them is fetched by the page
+    ok   the page carries  @media (prefers-color-scheme: dark)
+    ok   the page carries  :root:not([data-theme="light"])
+    ok   the page carries  :root[data-theme="dark"]
+    ok   the page carries  :root[data-theme="light"]
+    stacked panels declared in src/chart.js: 3
+
+================================================================================
+6. writing style and no secrets
+================================================================================
+    ok   no em dash in any prose or source file
+    ok   no antithetical parallelism in README.md or the page
+    ok   the page says "not medical advice"
+    ok   the page says "population averages"
+    ok   the page says "CYP1A2"
+    ok   the page says "pregnancy"
+    ok   the page says "liver disease"
+    ok   the page says "oral contraceptives"
+    ok   README.md says "not medical advice"
+    ok   README.md says "CYP1A2"
+    ok   README.md says "2 to 10 hours"
+    ok   README.md says "3 to 7 hours"
+    ok   README.md says "pregnancy"
+    ok   README.md says "liver disease"
+    ok   README.md says "https://jesserweigel.github.io/caffeine-clock/"
+    ok   README.md Status carries pasted verify output
+    ok   swept 15 tracked files, no credential-shaped strings
+
+================================================================================
+7. the page in a real browser at 390 and 1280 CSS px
+================================================================================
+browser: /home/jesse/.cache/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-linux64/chrome-headless-shell
+page:    /home/jesse/Projects/thousand/projects/caffeine-clock/docs/index.html
+
+  viewport 390x844
+    data-check-bandpaths = 1
+    data-check-bodyscrollw = 390
+    data-check-chartwrap-scrolls = yes
+    data-check-clientw = 390
+    data-check-darkbg = rgb(20, 22, 26)
+    data-check-darkink = rgb(236, 234, 230)
+    data-check-doserows = 2>3>2
+    data-check-errcount = 0
+    data-check-errtext = 
+    data-check-lightbg = rgb(251, 250, 248)
+    data-check-lightink = rgb(27, 26, 24)
+    data-check-readoutlen = 820>821
+    data-check-render = ok
+    data-check-rendercount = 1>4
+    data-check-scrollw = 390
+    data-check-svgheight = 528
+    data-render = ok
+    data-render-count = 4
+    horizontal body overflow: 0 px (document scrollWidth 390 vs clientWidth 390)
+    background mean channel: dark 22.666666666666668, light 249.66666666666666
+
+  viewport 1280x900
+    data-check-bandpaths = 1
+    data-check-bodyscrollw = 1280
+    data-check-chartwrap-scrolls = no
+    data-check-clientw = 1280
+    data-check-darkbg = rgb(20, 22, 26)
+    data-check-darkink = rgb(236, 234, 230)
+    data-check-doserows = 2>3>2
+    data-check-errcount = 0
+    data-check-errtext = 
+    data-check-lightbg = rgb(251, 250, 248)
+    data-check-lightink = rgb(27, 26, 24)
+    data-check-readoutlen = 820>821
+    data-check-render = ok
+    data-check-rendercount = 1>4
+    data-check-scrollw = 1280
+    data-check-svgheight = 751
+    data-render = ok
+    data-render-count = 4
+    horizontal body overflow: 0 px (document scrollWidth 1280 vs clientWidth 1280)
+    background mean channel: dark 22.666666666666668, light 249.66666666666666
+
+browser check passed at 390px and 1280px: clean render, no console errors, no sideways body scroll, the dose controls change the output, both themes render distinctly.
+
+stage 7 passed
+
+================================================================================
+VERIFY PASSED: all 7 stages ran and passed
+================================================================================
+```
+
+### The verify was attacked, twice
+
+Two deliberate breakages were applied to `src/model.js`, `docs/index.html` was rebuilt each
+time so the drift check could not be what caught them, and the whole verify was run.
+
+| Attack | `bash scripts/verify.sh` exit code | Lines containing FAIL |
+|---|---|---|
+| Elimination stubbed out, so the curve never decays | **1** | 104 |
+| Uncertainty band collapsed to a single point | **1** | 28 |
+| Neither, the real code | **0** | 0 |
+
+Attack 1, elimination stubbed (`decayFraction` returns `1`, and the `e^(-ke.t)` term becomes
+`1`):
+
+```
+    FAIL decayFraction(5, 5): got 1. want 0.5 (exact equality required) abs dev 5.000e-1
+    FAIL 200 mg, instant, t = h = 5 h: got 200. want 100. (exact equality required) abs dev 1.000e+2
+    FAIL n=1 (5 h): got 200. want 100. abs dev 1.000e+2 rel dev 1.000e+0 tol 1.0e-15
+VERIFY FAIL  the model test suite did not pass
+VERIFY FAIL  the independent Python cross-check did not pass
+VERIFY FAIL  the CLI bedtime figure does not match the hand-computed value
+VERIFY FAILED
+```
+
+Attack 2, band collapsed (every sampled half-life becomes the low one, and the low dose edge
+becomes the high one):
+
+```
+    FAIL high/low ratio strictly increases from 2 h to 24 h: stopped increasing at t=2.5 h
+    FAIL absolute width in mg strictly increases over 2 to 6 h: widths 0.00 -> 0.00 -> 0.00 -> 0.00 -> 0.00 mg
+    FAIL width at 12 h is at least 1.4x the width at 2 h: growth factor NaN
+    FAIL with h pinned at 5 h, the band ratio equals 322/51: got 1. want 6.31372549 abs dev 5.314e+0 rel dev 8.416e-1 tol 1.0e-12
+    FAIL dose plus half-life is wider than half-life alone: combined ratio 1.000 vs half-life-only ratio 1.000
+VERIFY FAIL  the model test suite did not pass
+VERIFY FAIL  the independent Python cross-check did not pass
+VERIFY FAIL  the CLI reported a bedtime figure that is not a genuine interval
+VERIFY FAILED
+```
+
+`src/model.js` was restored with `git checkout` and `docs/index.html` rebuilt after each
+attack, and `node scripts/build.js --check` confirms the tree is clean.
+
+### Verified in a real browser over HTTP
+
+Separately from the headless stage inside `verify.sh`, the page was served from `docs/` on a
+port obtained by binding to port 0 and driven with the Playwright MCP tools. The served bytes
+were confirmed **byte-identical to `docs/index.html`** with `cmp` before any assertion was
+made, because a stale server on a guessed port serves a different project's page and every
+check then passes against the wrong file.
+
+- **Console: 0 errors, 0 warnings** on a fresh load. The first run found one, a 404 on
+  `/favicon.ico` that a browser requests on its own. Fixed with an inline `data:` URI icon,
+  which keeps the page self-contained. Nothing is fetched.
+- **Horizontal body scroll: 0 px** at both widths measured
+  (`documentElement.scrollWidth - clientWidth`). The wide chart scrolls inside its own
+  container: 720 px of content in a 351 px viewport at the narrow width.
+- **The dose interaction really recomputes.** Adding a dose, setting it to 21:00 and 300 mg,
+  then removing it, moved the bedtime interval `8 to 144 mg` to `75 to 227 mg` to
+  `208 to 394 mg` and back to `8 to 144 mg`, with the render counter advancing 1 to 5.
+- **Both themes render, overriding in both directions.** On a system reporting
+  `prefers-color-scheme: dark`, `auto` gave `rgb(20, 22, 26)`, forcing light gave
+  `rgb(251, 250, 248)` with `color-scheme: light`, and returning to auto restored dark. The
+  direction a naive implementation gets wrong, a dark-system reader asking for light, works.
+
+One caveat on that run, reported rather than hidden: the MCP browser window was shared with
+other agents working concurrently, which repeatedly resized it and navigated the tab away.
+Several measurements therefore came back at a 375 px viewport instead of 390 px. 375 px is
+narrower, so zero overflow there is the stronger result, and the headless stage inside
+`verify.sh` measures exactly 390 px and 1280 px with a browser process of its own.
+
+### Run record
+
+```
+python3 /home/jesse/Projects/thousand/tools/logrun.py --task HLTH-008 --slug caffeine-clock \
+  --verify "bash scripts/verify.sh" --notes "..."
+```
+
+Logged exit code: **0**.
 
 ## Limitations
 
