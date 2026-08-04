@@ -10,7 +10,7 @@ not a dead link: `10.1111/jsr.12371` resolves to
 Caffeine pharmacokinetics and a two-process sleep pressure model, where every answer comes
 out as an interval.
 
-Catalog task: `HLTH-008`. Part of [thousand](https://github.com/JesseRWeigel/722-things-to-build).
+Catalog task: `HLTH-008`. Part of [722 things to build](https://github.com/JesseRWeigel/722-things-to-build).
 
 > **This is a pharmacokinetic calculator. It is not medical advice.** It runs population
 > averages through a textbook model. Individual variation in caffeine clearance is large,
@@ -168,7 +168,7 @@ command printed.
 
 ```
 caffeine-clock verify
-repo:   ~/Projects/thousand/projects/caffeine-clock
+repo:   <repo>/caffeine-clock
 node:   v24.13.0
 python: Python 3.12.3
 
@@ -380,7 +380,7 @@ stage 3 passed
 7. the page in a real browser at 390 and 1280 CSS px
 ================================================================================
 browser: ~/.cache/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-linux64/chrome-headless-shell
-page:    ~/Projects/thousand/projects/caffeine-clock/docs/index.html
+page:    <repo>/caffeine-clock/docs/index.html
 
   viewport 390x844
     data-check-bandpaths = 1
